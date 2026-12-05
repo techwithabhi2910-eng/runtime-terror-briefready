@@ -1,0 +1,6 @@
+Requirement,Category,Details,Priority
+User Login,Auth,Support Google OAuth and email/password with RBAC for Admin and Staff,Critical
+Document Upload,Storage,Upload CSV and PDF invoices up to 10 MB stored in AWS S3,High
+Dashboard Analytics,Reporting,Show weekly revenue metrics and export reports,Medium
+Notifications,Messaging,Send automated alerts when invoices fail validation,Medium
+Timeline & Budget,Delivery,Target MVP launch in 6 weeks with $9000 budget,High
