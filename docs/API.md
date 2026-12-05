@@ -46,12 +46,14 @@ Analyzes an unstructured client project brief sent as JSON.
 - `project_name`, `client_name` (optional): up to 120 characters.
 
 **Response `200 OK`:** `BriefAnalysisResponse` containing:
-- `analysis_id`, `project_name`, `client_name`, `analyzed_at`
-- `summary`: `readiness_score`, `readiness_status`, `score_explanation`, counts, `detected_domains`, `covered_dimensions`
-- `confirmed_requirements`: list of `{ id, title, description, category, evidence, confidence, rationale }`
+- `analysis_id`, `project_name`, `client_name`, `analyzed_at`, `clarification_round`, `score_delta_from_previous`
+- `summary`: `readiness_score`, `readiness_status`, `score_explanation`, `confirmed_count`, `unclear_count`, `missing_count`, `question_count`, `risk_count`, `word_count`, `clause_count`, `detected_domains`, `covered_dimensions`, `extracted_facts` (`budgets`, `deadlines`, `platforms`, `payment_providers`, `user_volumes`, `tech_stack`)
+- `confirmed_requirements`: list of `{ id, title, description, category, requirement_kind, evidence, confidence, rationale }`
 - `unclear_requirements`: list of `{ id, title, description, category, evidence, ambiguity_reason, impact, clarification_question }`
 - `missing_requirements`: list of `{ id, title, category, priority, why_it_matters, clarification_question }`
 - `clarification_questions`: list of `{ id, question, category, priority, source, related_item_id }`
+- `resolved_clarifications`: list of `{ question_id, related_item_id, category, question, answer, resolution_status, resolution_note }`
+- `risks`: list of `{ id, title, risk_type, severity, explanation, evidence_type, evidence, related_item_ids, mitigation }`
 - `engine`: `{ engine_id, engine_label, is_llm, llm_ready_interface, note, analysis_time_ms }`
 - `source`: `{ source_type, filename, file_format, character_count }`
 
@@ -95,18 +97,35 @@ Applies stakeholder answers to open clarification questions and re-analyzes the 
   ]
 }
 ```
-- `brief_text` (optional fallback if session ID is not in memory).
+- `brief_text`, `project_name`, `client_name` (optional): stateless fallback if `analysis_id` is not in the in-memory session store.
 - Returns updated `BriefAnalysisResponse` with `clarification_round`, `score_delta_from_previous`, and `resolved_clarifications`.
+
+**Error Responses:**
+- `404 SESSION_NOT_FOUND`: `analysis_id` was not found and no valid `brief_text` fallback was supplied.
+- `422 INVALID_QUESTION_ID`: One or more submitted `question_id` values do not match current open questions.
 
 ---
 
 ## 6. `POST /api/risks` (Phase B)
 Returns explainable risks and conflicts (`RiskAnalysisResponse`) for an existing `analysis_id` session or submitted `brief_text`. Every `RiskItem` includes `risk_type`, `severity`, `evidence_type` (`brief_evidence` | `potential_gap` | `conflict_pair`), quoted `evidence`, `explanation`, and `mitigation`.
 
+**Request Body:**
+```json
+{
+  "analysis_id": "BR-3ECC9466",
+  "project_name": "Northstar Client Portal",
+  "brief_text": "Optional fallback brief text when analysis_id is omitted or expired."
+}
+```
+
+**Response `200 OK`:** `{ analysis_id, project_name, risk_count, risks }`
+
+**Error `422 RISK_INPUT_REQUIRED`:** Neither an active `analysis_id` nor meaningful `brief_text` (minimum 15 chars and 3 words) was provided.
+
 ---
 
 ## 7. `POST /api/blueprint` (Phase C)
-Generates a structured `ProjectBlueprintResponse` from an existing `analysis_id` session or `brief_text`, containing:
+Generates a structured `ProjectBlueprintResponse` from an existing `analysis_id` session or meaningful `brief_text`, containing:
 - `architecture`: stack layers (`confirmed_by_client` vs `assumption`)
 - `in_scope_features`: confirmed functional requirements (`requirement_kind="functional"`)
 - `delivery_constraints` & `extracted_facts`: timeline, budget (`₹50,000`, `$12,000`), platform, payment provider, and scale constraints separated from functional features
@@ -115,3 +134,15 @@ Generates a structured `ProjectBlueprintResponse` from an existing `analysis_id`
 - `suggested_endpoints`: REST API surface distinguishing `confirmed_from_requirements`, `suggested_extension`, and `assumption`
 - `delivery_roadmap`: 6 stages (`Discovery`, `Architecture`, `Implementation`, `Integration`, `Testing`, `Deployment`) with `linked_requirement_ids`, `dependencies`, and `unresolved_decisions`
 - `explicit_assumptions` & `blueprint_markdown`
+
+**Request Body:**
+```json
+{
+  "analysis_id": "BR-3ECC9466",
+  "project_name": "Northstar Client Portal",
+  "client_name": "Northstar Logistics",
+  "brief_text": "Optional fallback brief text when analysis_id is omitted or expired."
+}
+```
+
+**Error `422 BLUEPRINT_INPUT_REQUIRED`:** Neither an active `analysis_id` nor meaningful `brief_text` (minimum 15 chars and 3 words) was provided.

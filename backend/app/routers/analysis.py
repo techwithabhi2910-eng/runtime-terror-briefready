@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from fastapi import APIRouter, File, Form, UploadFile
 from fastapi.responses import JSONResponse
 
@@ -18,8 +20,10 @@ from app.schemas import (
     SampleBrief,
     SourceDocumentMetadata,
 )
+from app.services.analyzer_base import BaseRequirementAnalyzer
 from app.services.blueprint_generator import generate_project_blueprint
 from app.services.document_parser import DocumentParseError, DocumentProcessor
+from app.services.gemini_analyzer import GeminiRequirementAnalyzer
 from app.services.rule_based_analyzer import (
     RuleBasedRequirementAnalyzer,
     get_sample_briefs,
@@ -32,15 +36,44 @@ from app.services.session_store import (
 
 router = APIRouter(prefix="/api", tags=["Analysis"])
 
-_analyzer = RuleBasedRequirementAnalyzer()
-_doc_processor = DocumentProcessor(max_bytes=settings.max_upload_bytes)
+
+def create_analyzer(
+    engine_name: str | None = None,
+    gemini_api_key: str | None = None,
+) -> BaseRequirementAnalyzer:
+    """Instantiate the configured requirement analyzer engine."""
+    selected = (engine_name or settings.active_engine).strip().lower()
+    if selected in {"rule_based", "rule-based", "rule_based_v1"}:
+        return RuleBasedRequirementAnalyzer()
+    if selected in {"gemini", "gemini_planned"}:
+        return GeminiRequirementAnalyzer(api_key=gemini_api_key or settings.gemini_api_key)
+    raise ValueError(
+        f"Unsupported BRIEFREADY_ENGINE '{selected}'. Expected 'rule_based' or 'gemini'."
+    )
+
+
+_analyzer: BaseRequirementAnalyzer = create_analyzer()
+_doc_processor = DocumentProcessor(
+    max_bytes=settings.max_upload_bytes,
+    min_chars=settings.min_brief_chars,
+)
+
+
+def _has_meaningful_brief_text(text: str | None) -> bool:
+    """Verify optional fallback brief_text meets configured length and word minimums."""
+    if not text:
+        return False
+    cleaned = text.strip()
+    if len(cleaned) < settings.min_brief_chars:
+        return False
+    return len(re.findall(r"[A-Za-z0-9]{2,}", cleaned)) >= 3
 
 
 def get_document_processor() -> DocumentProcessor:
     return _doc_processor
 
 
-def get_active_analyzer() -> RuleBasedRequirementAnalyzer:
+def get_active_analyzer() -> BaseRequirementAnalyzer:
     return _analyzer
 
 
@@ -139,7 +172,7 @@ async def clarify_requirements(payload: ClarifyBriefRequest) -> BriefAnalysisRes
     session = session_store.get(payload.analysis_id)
 
     if session is None:
-        if payload.brief_text and len(payload.brief_text.strip()) >= settings.min_brief_chars:
+        if _has_meaningful_brief_text(payload.brief_text):
             fallback_source = SourceDocumentMetadata(
                 source_type="text",
                 filename=None,
@@ -239,7 +272,7 @@ async def detect_project_risks(payload: RiskAnalysisRequest) -> RiskAnalysisResp
                 risks=latest.risks,
             )
 
-    if payload.brief_text and len(payload.brief_text.strip()) >= settings.min_brief_chars:
+    if _has_meaningful_brief_text(payload.brief_text):
         result = _analyzer.analyze(
             payload.brief_text.strip(),
             project_name=payload.project_name,
@@ -253,7 +286,7 @@ async def detect_project_risks(payload: RiskAnalysisRequest) -> RiskAnalysisResp
 
     err = ErrorResponse(
         error="Risk analysis input required",
-        detail="Provide a valid analysis_id or at least 15 characters of brief_text.",
+        detail=f"Provide a valid analysis_id or at least {settings.min_brief_chars} characters of brief_text.",
         code="RISK_INPUT_REQUIRED",
     )
     return JSONResponse(status_code=422, content=err.model_dump())
@@ -270,7 +303,7 @@ async def create_project_blueprint(payload: BlueprintRequest) -> ProjectBlueprin
                 original_brief_text=session.original_brief_text,
             )
 
-    if payload.brief_text and len(payload.brief_text.strip()) >= settings.min_brief_chars:
+    if _has_meaningful_brief_text(payload.brief_text):
         cleaned = payload.brief_text.strip()
         source = SourceDocumentMetadata(
             source_type="text",
@@ -291,7 +324,7 @@ async def create_project_blueprint(payload: BlueprintRequest) -> ProjectBlueprin
 
     err = ErrorResponse(
         error="Blueprint input required",
-        detail="Provide an active analysis_id or at least 15 characters of brief_text.",
+        detail=f"Provide an active analysis_id or at least {settings.min_brief_chars} characters of brief_text.",
         code="BLUEPRINT_INPUT_REQUIRED",
     )
     return JSONResponse(status_code=422, content=err.model_dump())

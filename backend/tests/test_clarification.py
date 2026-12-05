@@ -107,3 +107,38 @@ def test_clarify_multi_round_and_error_cases() -> None:
     )
     assert bad_q.status_code == 422
     assert bad_q.json()["code"] == "INVALID_QUESTION_ID"
+
+
+def test_clarify_stateless_fallback_and_constraint_kind_on_unclear_resolution() -> None:
+    brief = (
+        "Build a responsive web e-commerce storefront in React and FastAPI for customers to browse products and order online.\n"
+        "We expect approximately 500 daily shoppers at launch."
+    )
+    analyzed = client.post("/api/analyze", json={"project_name": "StatelessShop", "brief_text": brief}).json()
+    concurrent_q = next(
+        q for q in analyzed["clarification_questions"] if "concurrent" in q["question"].lower()
+    )
+
+    # Simulate an expired/unregistered session ID while passing brief_text fallback
+    fallback_clarify = client.post(
+        "/api/clarify",
+        json={
+            "analysis_id": "BR-STATELESS1",
+            "brief_text": brief,
+            "project_name": "StatelessShop",
+            "answers": [
+                {
+                    "question_id": concurrent_q["id"],
+                    "answer": "Support 120 peak concurrent shoppers and 50 requests per second.",
+                }
+            ],
+        },
+    )
+    assert fallback_clarify.status_code == 200
+    updated = fallback_clarify.json()
+    assert updated["analysis_id"] == "BR-STATELESS1"
+    assert updated["clarification_round"] == 1
+    assert any(
+        c["requirement_kind"] == "constraint" and "120 peak concurrent" in c["description"]
+        for c in updated["confirmed_requirements"]
+    )

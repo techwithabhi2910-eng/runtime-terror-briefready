@@ -491,6 +491,21 @@ DISCOVERY_DIMENSIONS: tuple[DiscoveryDimensionRule, ...] = (
     ),
 )
 
+CONSTRAINT_CATEGORIES: frozenset[str] = frozenset(
+    {
+        "Timeline & Milestones",
+        "Budget & Resource Constraints",
+        "Platform & Deployment",
+        "Performance & Scale",
+        "Testing & Acceptance",
+    }
+)
+
+
+def _requirement_kind_for_category(category: str) -> RequirementKind:
+    return "constraint" if category in CONSTRAINT_CATEGORIES else "functional"
+
+
 PRIORITY_ORDER: dict[PriorityLevel, int] = {
     "critical": 0,
     "high": 1,
@@ -851,13 +866,7 @@ class RuleBasedRequirementAnalyzer(BaseRequirementAnalyzer):
                             emitted_here = True
 
                     if not emitted_here:
-                        is_constraint_domain = domain in {
-                            "Platform & Deployment",
-                            "Performance & Scale",
-                            "Timeline & Milestones",
-                            "Budget & Resource Constraints",
-                        }
-                        req_kind: RequirementKind = "constraint" if is_constraint_domain else "functional"
+                        req_kind = _requirement_kind_for_category(domain)
                         confirmed.append(
                             ConfirmedRequirement(
                                 id=f"REQ-{len(confirmed) + 1:02d}",
@@ -1063,6 +1072,7 @@ class RuleBasedRequirementAnalyzer(BaseRequirementAnalyzer):
                                 title=f"{removed.category}: {_shorten_title(answer_clean, 50)}",
                                 description=answer_clean,
                                 category=removed.category,
+                                requirement_kind=_requirement_kind_for_category(removed.category),
                                 evidence=f"Client clarification ({record.question_id}): {answer_clean}",
                                 confidence="high",
                                 rationale=f"Resolved previously unclear item '{removed.title}' via direct stakeholder answer.",
@@ -1083,25 +1093,13 @@ class RuleBasedRequirementAnalyzer(BaseRequirementAnalyzer):
                         if removed_gap.title not in covered_dimensions:
                             covered_dimensions.append(removed_gap.title)
                             covered_weight += dimension_weights.get(removed_gap.title, 0)
-                        req_kind: RequirementKind = (
-                            "constraint"
-                            if removed_gap.category
-                            in {
-                                "Timeline & Milestones",
-                                "Budget & Resource Constraints",
-                                "Platform & Deployment",
-                                "Performance & Scale",
-                                "Testing & Acceptance",
-                            }
-                            else "functional"
-                        )
                         confirmed.append(
                             ConfirmedRequirement(
                                 id=f"REQ-{len(confirmed) + 1:02d}",
                                 title=f"{removed_gap.title}: {_shorten_title(answer_clean, 46)}",
                                 description=answer_clean,
                                 category=removed_gap.category,
-                                requirement_kind=req_kind,
+                                requirement_kind=_requirement_kind_for_category(removed_gap.category),
                                 evidence=f"Client clarification ({record.question_id}): {answer_clean}",
                                 confidence="high",
                                 rationale=f"Addressed previously missing discovery dimension ({removed_gap.title}) via stakeholder answer.",
