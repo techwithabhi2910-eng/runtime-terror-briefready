@@ -6,6 +6,8 @@ import re
 from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
+from app.config import settings
+
 
 ConfidenceLevel = Literal["high", "medium"]
 PriorityLevel = Literal["critical", "high", "medium", "low"]
@@ -28,8 +30,8 @@ class AnalyzeBriefRequest(BaseModel):
     )
     brief_text: str = Field(
         ...,
-        min_length=15,
-        max_length=30000,
+        min_length=settings.min_brief_chars,
+        max_length=settings.max_brief_chars,
         description="Unstructured client project request or brief text.",
     )
 
@@ -47,8 +49,10 @@ class AnalyzeBriefRequest(BaseModel):
         if not isinstance(value, str):
             raise ValueError("brief_text must be a string.")
         cleaned = value.strip()
-        if len(cleaned) < 15:
-            raise ValueError("Please provide at least 15 characters of meaningful project brief text.")
+        if len(cleaned) < settings.min_brief_chars:
+            raise ValueError(
+                f"Please provide at least {settings.min_brief_chars} characters of meaningful project brief text."
+            )
         words = re.findall(r"[A-Za-z0-9]{2,}", cleaned)
         if len(words) < 3:
             raise ValueError("Please provide at least 3 meaningful words describing the project request.")
@@ -136,7 +140,7 @@ class ClarifyBriefRequest(BaseModel):
 
     analysis_id: str = Field(..., min_length=4, max_length=64)
     answers: list[ClarificationAnswerInput] = Field(..., min_length=1, max_length=50)
-    brief_text: str | None = Field(default=None, max_length=30000)
+    brief_text: str | None = Field(default=None, max_length=settings.max_brief_chars)
     project_name: str | None = Field(default=None, max_length=120)
     client_name: str | None = Field(default=None, max_length=120)
 
@@ -176,7 +180,7 @@ class RiskAnalysisRequest(BaseModel):
 
     analysis_id: str | None = Field(default=None, max_length=64)
     project_name: str | None = Field(default=None, max_length=120)
-    brief_text: str | None = Field(default=None, max_length=30000)
+    brief_text: str | None = Field(default=None, max_length=settings.max_brief_chars)
 
 
 class RiskAnalysisResponse(BaseModel):
@@ -260,7 +264,7 @@ class BlueprintRequest(BaseModel):
     """Request payload for generating an automated project blueprint."""
 
     analysis_id: str | None = Field(default=None, max_length=64)
-    brief_text: str | None = Field(default=None, max_length=30000)
+    brief_text: str | None = Field(default=None, max_length=settings.max_brief_chars)
     project_name: str | None = Field(default=None, max_length=120)
     client_name: str | None = Field(default=None, max_length=120)
 

@@ -147,8 +147,9 @@ def _parse_csv(raw: bytes, filename: str) -> str:
 class DocumentProcessor:
     """Extensible registry-based document parser for uploaded briefs."""
 
-    def __init__(self, max_bytes: int = 2 * 1024 * 1024) -> None:
+    def __init__(self, max_bytes: int = 2 * 1024 * 1024, min_chars: int = 15) -> None:
         self.max_bytes = max_bytes
+        self.min_chars = min_chars
         self._parsers: dict[str, ParserFunc] = {
             ".txt": _parse_plain_text,
             ".md": _parse_plain_text,
@@ -190,9 +191,9 @@ class DocumentProcessor:
 
         extracted = self._parsers[ext](raw, clean_name)
         meaningful_words = re.findall(r"[A-Za-z0-9]{2,}", extracted)
-        if len(extracted.strip()) < 15 or len(meaningful_words) < 3:
+        if len(extracted.strip()) < self.min_chars or len(meaningful_words) < 3:
             raise DocumentParseError(
-                f"Document '{clean_name}' did not contain enough readable requirement text (minimum 15 characters and 3 words).",
+                f"Document '{clean_name}' did not contain enough readable requirement text (minimum {self.min_chars} characters and 3 words).",
                 code="INSUFFICIENT_DOCUMENT_TEXT",
                 status_code=422,
             )

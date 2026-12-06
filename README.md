@@ -34,7 +34,7 @@ We maintain strict honesty about what runs today versus what is designed for fut
   - Explainable Risks & Conflicts cards and Automated Project Blueprint view with Markdown export.
   - Client-side export to structured **Markdown (`.md`)** and raw **JSON (`.json`)**.
 - **Automated Test Suite (`backend/tests/`)**:
-  - 35 `pytest` tests covering the rule-based analyzer, currency/deadline/volume/platform extraction, Phase A interactive clarification, Phase B explainable risks/conflicts, Phase C domain-aware blueprint generation, clarification count consistency, Gemini stub behavior, document parser validation/security, CORS/security headers, and FastAPI endpoints.
+  - 41 `pytest` tests covering the rule-based analyzer, currency/deadline/volume/platform extraction, Phase A interactive clarification, Phase B explainable risks/conflicts, Phase C domain-aware blueprint generation, clarification count consistency, analyzer factory & interface contract, Gemini stub behavior, document parser validation/security, CORS/security headers, and FastAPI endpoints.
 
 ### Planned (Future Roadmap — Not Active in Free MVP)
 - **Google Gemini LLM Integration**: Implementing `GeminiRequirementAnalyzer.analyze()` using `GEMINI_API_KEY` for semantic summarization and domain-specific edge-case discovery while preserving the exact `BriefAnalysisResponse` contract.
@@ -46,26 +46,38 @@ We maintain strict honesty about what runs today versus what is designed for fut
 ## Project Structure
 
 ```text
-D:\Runtimeterror\
+runtime-terror-briefready/
 ├── README.md
 ├── .gitignore
 ├── backend/
+│   ├── .env.example
 │   ├── requirements.txt
 │   ├── pytest.ini
 │   ├── app/
+│   │   ├── __init__.py
 │   │   ├── main.py
 │   │   ├── config.py
 │   │   ├── schemas.py
-│   │   ├── routers/analysis.py
+│   │   ├── routers/
+│   │   │   ├── __init__.py
+│   │   │   └── analysis.py
 │   │   └── services/
+│   │       ├── __init__.py
 │   │       ├── analyzer_base.py
+│   │       ├── blueprint_generator.py
+│   │       ├── document_parser.py
 │   │       ├── gemini_analyzer.py
+│   │       ├── risk_detector.py
 │   │       ├── rule_based_analyzer.py
-│   │       └── document_parser.py
+│   │       └── session_store.py
 │   └── tests/
+│       ├── __init__.py
 │       ├── test_analyzer.py
 │       ├── test_api.py
-│       └── test_document_parser.py
+│       ├── test_blueprint.py
+│       ├── test_clarification.py
+│       ├── test_document_parser.py
+│       └── test_risks.py
 ├── frontend/
 │   ├── package.json
 │   ├── vite.config.js
@@ -78,7 +90,9 @@ D:\Runtimeterror\
 │       └── components/
 │           ├── HeaderBar.jsx
 │           ├── BriefInputPanel.jsx
-│           └── AnalysisDashboard.jsx
+│           ├── AnalysisDashboard.jsx
+│           ├── RisksPanel.jsx
+│           └── BlueprintPanel.jsx
 ├── samples/
 │   ├── client-portal-brief.md
 │   └── requirements-table.csv
@@ -95,14 +109,16 @@ D:\Runtimeterror\
 ## Installation & Local Setup (Windows 11 / PowerShell)
 
 ### Prerequisites
-- Python 3.11+ (verified on Python 3.15.2)
-- Node.js LTS + npm (verified on Node.js v26.14.0, npm 11.21.3)
+- Python 3.11+ (verified on Python 3.12.1)
+- Node.js LTS + npm
 
 ### 1. Backend Setup
+From the repository root (`runtime-terror-briefready/`):
 ```powershell
-cd D:\Runtimeterror\backend
+cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
 Start the FastAPI server:
@@ -112,9 +128,9 @@ Start the FastAPI server:
 Interactive Swagger API docs will be available at `http://127.0.0.1:8000/docs`.
 
 ### 2. Frontend Setup
-Open a second terminal:
+Open a second terminal from the repository root:
 ```powershell
-cd D:\Runtimeterror\frontend
+cd frontend
 npm.cmd install
 npm.cmd run dev
 ```
@@ -125,8 +141,8 @@ Open `http://localhost:5173` in your browser. Vite automatically proxies `/api/*
 ## Running Tests & Verification
 
 ### Backend Tests (`pytest`)
+From `backend/`:
 ```powershell
-cd D:\Runtimeterror\backend
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 

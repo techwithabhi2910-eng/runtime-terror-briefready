@@ -6,8 +6,11 @@ It implements BaseRequirementAnalyzer to verify modular plug-in compatibility fo
 
 from __future__ import annotations
 
+from typing import Sequence
+
 from app.schemas import BriefAnalysisResponse, SourceDocumentMetadata
 from app.services.analyzer_base import BaseRequirementAnalyzer
+from app.services.session_store import StoredClarificationRecord
 
 
 class GeminiRequirementAnalyzer(BaseRequirementAnalyzer):
@@ -30,6 +33,10 @@ class GeminiRequirementAnalyzer(BaseRequirementAnalyzer):
         project_name: str | None = None,
         client_name: str | None = None,
         source: SourceDocumentMetadata | None = None,
+        clarifications: Sequence[StoredClarificationRecord] | None = None,
+        clarification_round: int = 0,
+        previous_score: int | None = None,
+        analysis_id_override: str | None = None,
     ) -> BriefAnalysisResponse:
         raise NotImplementedError(
             "Gemini integration is a planned future upgrade and is intentionally disabled in the free rule-based MVP."

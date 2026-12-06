@@ -5,12 +5,15 @@
 BriefReady uses a clean decoupled client-server architecture:
 
 1. **Frontend (`frontend/`)**: React 19 + Vite SPA styled with modular CSS and `lucide-react` icons. In development, Vite proxies `/api/*` to the FastAPI backend (`127.0.0.1:8000`).
-2. **Backend (`backend/`)**: FastAPI REST API validated with Pydantic v2 schemas, exposing health, sample brief, text analysis, and document upload endpoints.
-3. **Modular Analysis Layer (`backend/app/services/`)**:
-   - `BaseRequirementAnalyzer` defines the strict `analyze(...) -> BriefAnalysisResponse` contract.
+2. **Backend (`backend/`)**: FastAPI REST API validated with Pydantic v2 schemas, exposing health, sample brief, text analysis, document upload, interactive clarification, risk detection, and blueprint generation endpoints.
+3. **Modular Analysis & Synthesis Layer (`backend/app/services/`)**:
+   - `BaseRequirementAnalyzer` defines the strict `analyze(...) -> BriefAnalysisResponse` contract (including multi-round clarification parameters), selected via `create_analyzer()` from `BRIEFREADY_ENGINE`.
    - `RuleBasedRequirementAnalyzer` is the active, zero-cost deterministic engine.
    - `GeminiRequirementAnalyzer` is a non-active adapter stub ready for future LLM integration without changing API routes or frontend code.
    - `DocumentProcessor` uses a file-extension parser registry (`.txt`, `.md`, `.markdown`, `.csv`, `.json`) so future binary extractors (`.pdf`, `.docx`) can be registered cleanly.
+   - `AnalysisSessionStore` maintains a thread-safe bounded LRU cache (`max_sessions=200`) for multi-round clarification and blueprint generation.
+   - `risk_detector.detect_risks()` produces evidence-backed conflicts and `Potential Gap` security/delivery risks.
+   - `blueprint_generator.generate_project_blueprint()` synthesizes architecture layers, separated MVP features vs. delivery constraints, domain-aware entities/endpoints, and a 6-stage roadmap.
 
 ## Request Lifecycle
 
@@ -18,12 +21,11 @@ BriefReady uses a clean decoupled client-server architecture:
 Client UI (React)
   ├── GET  /api/health       ──▶ FastAPI Health Check ──▶ Engine & Format Metadata
   ├── GET  /api/samples      ──▶ Sample Brief Presets
-  ├── POST /api/analyze      ──▶ Pydantic Validation ──▶ RuleBasedRequirementAnalyzer
-  └── POST /api/analyze-file ──▶ DocumentProcessor   ──▶ RuleBasedRequirementAnalyzer
-                                                            │
-                                                            ▼
-                                                 BriefAnalysisResponse
-                                       (Confirmed / Unclear / Missing / Questions / Score)
+  ├── POST /api/analyze      ──▶ Pydantic Validation ──▶ RuleBasedRequirementAnalyzer ──▶ SessionStore
+  ├── POST /api/analyze-file ──▶ DocumentProcessor   ──▶ RuleBasedRequirementAnalyzer ──▶ SessionStore
+  ├── POST /api/clarify      ──▶ SessionStore Lookup ──▶ Multi-Round Re-Analysis      ──▶ SessionStore
+  ├── POST /api/risks        ──▶ SessionStore / Text ──▶ detect_risks()
+  └── POST /api/blueprint    ──▶ SessionStore / Text ──▶ generate_project_blueprint()
 ```
 
 ## Rule-Based Requirement Analysis Pipeline
