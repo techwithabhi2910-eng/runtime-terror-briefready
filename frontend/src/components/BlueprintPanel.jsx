@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   AlertCircle,
+  ArrowLeft,
   Check,
   Copy,
   Database,
@@ -8,21 +9,22 @@ import {
   GitBranch,
   Layers,
   Loader2,
-  Rocket,
   Server,
   Sparkles,
 } from 'lucide-react'
 import { exportBlueprintMarkdown } from '../utils/exportReport'
 
 export function BlueprintPanel({
-  analysisId,
+  analysis,
   blueprint,
   isGenerating,
   errorMessage,
   onGenerateBlueprint,
+  onBackToWorkspace,
 }) {
   const [copied, setCopied] = useState(false)
-  const isStale = blueprint && blueprint.based_on_analysis_id !== analysisId
+  const analysisId = analysis?.analysis_id
+  const isStale = blueprint && analysisId && blueprint.based_on_analysis_id !== analysisId
 
   async function handleCopyMarkdown() {
     if (!blueprint?.blueprint_markdown) return
@@ -36,341 +38,355 @@ export function BlueprintPanel({
   }
 
   return (
-    <div className="card blueprint-card">
-      <div className="blueprint-header">
-        <div className="section-title-group blueprint-title-accent">
-          <Rocket size={20} />
-          <div>
-            <h3>Automated Project Blueprint Generator</h3>
-            <p>
-              Synthesized strictly from analyzed requirements, with missing decisions marked as explicit assumptions
-            </p>
+    <section className="subpage-stack" aria-label="Automated project blueprint">
+      <div className="subpage-toolbar">
+        <button type="button" className="btn-editorial-outline" onClick={onBackToWorkspace}>
+          <ArrowLeft size={15} />
+          <span>Back to Workspace</span>
+        </button>
+
+        {analysis && (
+          <div className="subpage-status-pills">
+            <span className="editorial-meta-pill">#{analysis.analysis_id}</span>
+            <span className="editorial-meta-pill">{analysis.project_name}</span>
           </div>
-        </div>
-
-        <div className="blueprint-actions">
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={onGenerateBlueprint}
-            disabled={isGenerating}
-          >
-            {isGenerating ? (
-              <>
-                <Loader2 size={14} className="spin" />
-                <span>Generating…</span>
-              </>
-            ) : (
-              <>
-                <Sparkles size={14} />
-                <span>
-                  {blueprint ? 'Regenerate Blueprint' : 'Generate Project Blueprint'}
-                </span>
-              </>
-            )}
-          </button>
-
-          {blueprint && (
-            <>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => exportBlueprintMarkdown(blueprint)}
-              >
-                <Download size={14} />
-                <span>Blueprint .md</span>
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleCopyMarkdown}
-              >
-                {copied ? <Check size={14} /> : <Copy size={14} />}
-                <span>{copied ? 'Copied' : 'Copy'}</span>
-              </button>
-            </>
-          )}
-        </div>
+        )}
       </div>
 
-      {errorMessage && (
-        <div className="alert-banner alert-error" role="alert">
-          <AlertCircle size={16} />
-          <div className="alert-content">{errorMessage}</div>
-        </div>
-      )}
-
-      {isStale && (
-        <div className="alert-banner alert-warning" role="status">
-          <AlertCircle size={16} />
-          <div className="alert-content">
-            Requirements were updated after this blueprint was generated. Click <strong>Regenerate Blueprint</strong> to refresh.
-          </div>
-        </div>
-      )}
-
-      {!blueprint && !isGenerating && (
-        <div className="blueprint-empty">
-          <p>
-            Click <strong>Generate Project Blueprint</strong> to synthesize recommended architecture layers, MVP scope vs. pending items, inferred data entities, REST API endpoints, delivery phases, and explicit assumptions from this analysis.
-          </p>
-        </div>
-      )}
-
-      {blueprint && (
-        <div className="blueprint-body">
-          <div className="blueprint-summary-box">
-            <div className="summary-meta-pills">
-              <span className="meta-pill">{blueprint.blueprint_id}</span>
-              <span className="meta-pill">Source: {blueprint.based_on_analysis_id}</span>
-              <span className="meta-pill">
-                Readiness: {blueprint.readiness_score}/100 ({blueprint.readiness_status})
-              </span>
+      <div className="editorial-card">
+        <div className="editorial-card-head blueprint-head-wrap">
+          <div className="card-heading-wrap">
+            <Layers size={19} strokeWidth={1.8} className="card-heading-icon" />
+            <div>
+              <h2 className="editorial-card-title">Automated Project Blueprint</h2>
+              <p className="card-head-hint">
+                Synthesized strictly from analyzed requirements with missing decisions labeled as explicit assumptions
+              </p>
             </div>
-            <p className="blueprint-exec">{blueprint.executive_summary}</p>
-            {blueprint.extracted_facts && (
-              <div className="facts-strip">
-                {blueprint.extracted_facts.budgets?.length > 0 && (
-                  <span className="tag-chip tag-chip-covered">
-                    Budget: {blueprint.extracted_facts.budgets.join(', ')}
-                  </span>
+          </div>
+
+          <div className="blueprint-toolbar-btns">
+            {analysis && (
+              <button
+                type="button"
+                className="btn-editorial-coral"
+                onClick={onGenerateBlueprint}
+                disabled={isGenerating}
+              >
+                {isGenerating ? (
+                  <>
+                    <Loader2 size={14} className="spin" />
+                    <span>Generating…</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={14} />
+                    <span>{blueprint ? 'Regenerate Blueprint' : 'Generate Blueprint'}</span>
+                  </>
                 )}
-                {blueprint.extracted_facts.deadlines?.length > 0 && (
-                  <span className="tag-chip tag-chip-covered">
-                    Deadline: {blueprint.extracted_facts.deadlines.join(', ')}
-                  </span>
-                )}
-                {blueprint.extracted_facts.platforms?.length > 0 && (
-                  <span className="tag-chip">
-                    Platform: {blueprint.extracted_facts.platforms.join(', ')}
-                  </span>
-                )}
-                {blueprint.extracted_facts.payment_providers?.length > 0 && (
-                  <span className="tag-chip">
-                    Payments: {blueprint.extracted_facts.payment_providers.join(', ')}
-                  </span>
-                )}
-                {blueprint.extracted_facts.user_volumes?.length > 0 && (
-                  <span className="tag-chip">
-                    Scale: {blueprint.extracted_facts.user_volumes.join(', ')}
-                  </span>
-                )}
-              </div>
+              </button>
+            )}
+
+            {blueprint && (
+              <>
+                <button
+                  type="button"
+                  className="btn-editorial-outline"
+                  onClick={() => exportBlueprintMarkdown(blueprint)}
+                >
+                  <Download size={14} />
+                  <span>Blueprint .md</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-editorial-outline"
+                  onClick={handleCopyMarkdown}
+                >
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                  <span>{copied ? 'Copied' : 'Copy'}</span>
+                </button>
+              </>
             )}
           </div>
+        </div>
 
-          {/* Architecture Layers */}
-          <div className="bp-section">
-            <h4 className="bp-heading">
-              <Layers size={16} /> Recommended Architecture
-            </h4>
-            <div className="bp-arch-grid">
-              {blueprint.architecture.map((layer) => (
-                <div key={layer.layer} className="bp-subcard">
-                  <div className="bp-subcard-top">
-                    <span className="bp-layer-name">{layer.layer}</span>
-                    <span
-                      className={`badge ${
-                        layer.source_status === 'confirmed_by_client'
-                          ? 'badge-high'
-                          : 'badge-priority-high'
-                      }`}
-                    >
-                      {layer.source_status === 'confirmed_by_client'
-                        ? 'Client Confirmed'
-                        : 'Assumption'}
+        {errorMessage && (
+          <div className="editorial-alert alert-coral" role="alert">
+            <AlertCircle size={16} />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        {isStale && (
+          <div className="editorial-alert alert-amber" role="status">
+            <AlertCircle size={16} />
+            <span>
+              Requirements changed since this blueprint was created. Click <strong>Regenerate Blueprint</strong> to update.
+            </span>
+          </div>
+        )}
+
+        {!analysis && !blueprint && (
+          <div className="editorial-empty-box">
+            Analyze a client brief in the Workspace first, then generate a structured engineering blueprint here.
+          </div>
+        )}
+
+        {analysis && !blueprint && !isGenerating && (
+          <div className="editorial-empty-box">
+            Click <strong>Generate Blueprint</strong> above to synthesize architecture layers, separated MVP functional scope vs. constraints, domain entities, API endpoints, a 6-stage roadmap, and explicit assumptions.
+          </div>
+        )}
+
+        {blueprint && (
+          <div className="blueprint-content-stack">
+            <div className="blueprint-exec-banner">
+              <div className="subpage-status-pills">
+                <span className="editorial-meta-pill">{blueprint.blueprint_id}</span>
+                <span className="editorial-meta-pill">Source: #{blueprint.based_on_analysis_id}</span>
+                <span className="editorial-meta-pill">
+                  Readiness: {blueprint.readiness_score}% ({blueprint.readiness_status})
+                </span>
+              </div>
+              <p className="blueprint-exec-copy">{blueprint.executive_summary}</p>
+              {blueprint.extracted_facts && (
+                <div className="facts-pill-row">
+                  {blueprint.extracted_facts.budgets?.length > 0 && (
+                    <span className="editorial-status-chip chip-confirmed">
+                      Budget: {blueprint.extracted_facts.budgets.join(', ')}
                     </span>
-                  </div>
-                  <div className="bp-layer-rec">{layer.recommendation}</div>
-                  <p className="req-rationale">{layer.rationale}</p>
+                  )}
+                  {blueprint.extracted_facts.deadlines?.length > 0 && (
+                    <span className="editorial-status-chip chip-confirmed">
+                      Deadline: {blueprint.extracted_facts.deadlines.join(', ')}
+                    </span>
+                  )}
+                  {blueprint.extracted_facts.platforms?.length > 0 && (
+                    <span className="editorial-cat-chip">
+                      Platforms: {blueprint.extracted_facts.platforms.join(', ')}
+                    </span>
+                  )}
+                  {blueprint.extracted_facts.payment_providers?.length > 0 && (
+                    <span className="editorial-cat-chip">
+                      Payments: {blueprint.extracted_facts.payment_providers.join(', ')}
+                    </span>
+                  )}
+                  {blueprint.extracted_facts.user_volumes?.length > 0 && (
+                    <span className="editorial-cat-chip">
+                      Scale: {blueprint.extracted_facts.user_volumes.join(', ')}
+                    </span>
+                  )}
                 </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Functional Scope vs Delivery Constraints & Pending */}
-          <div className="bp-two-col">
-            <div className="bp-subcard">
-              <h4 className="bp-heading">
-                MVP Functional Features ({blueprint.in_scope_features.length})
-              </h4>
-              {blueprint.in_scope_features.length === 0 ? (
-                <p className="req-rationale">No confirmed functional MVP features yet.</p>
-              ) : (
-                <ul className="bp-list">
-                  {blueprint.in_scope_features.map((feat) => (
-                    <li key={feat.source_id}>
-                      <span className="req-id">{feat.source_id}</span>{' '}
-                      <strong>[{feat.category}]</strong>{' '}
-                      {feat.original_text || feat.title}
-                    </li>
-                  ))}
-                </ul>
               )}
             </div>
 
-            <div className="bp-subcard">
-              <h4 className="bp-heading">
-                Delivery &amp; Resource Constraints ({(blueprint.delivery_constraints || []).length})
-              </h4>
-              {!blueprint.delivery_constraints || blueprint.delivery_constraints.length === 0 ? (
-                <p className="req-rationale">
-                  No explicit timeline, budget, or hosting constraints confirmed.
-                </p>
-              ) : (
-                <ul className="bp-list">
-                  {blueprint.delivery_constraints.map((con) => (
-                    <li key={`${con.source_id}-${con.constraint_type}`}>
-                      <span className="req-id">{con.source_id}</span>{' '}
-                      <strong>[{con.category}]</strong> {con.text}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-
-          {blueprint.pending_clarification_items.length > 0 && (
-            <div className="bp-subcard">
-              <h4 className="bp-heading">
-                Pending Clarification ({blueprint.pending_clarification_items.length})
-              </h4>
-              <ul className="bp-list">
-                {blueprint.pending_clarification_items.map((item) => (
-                  <li key={item.source_id}>
-                    <span className="req-id">{item.source_id}</span>{' '}
-                    <strong>[{item.category}]</strong> {item.title}
-                    {item.original_text && (
-                      <span className="source-chip"> ({item.original_text})</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Entities & Endpoints */}
-          <div className="bp-two-col">
-            <div className="bp-subcard">
-              <h4 className="bp-heading">
-                <Database size={15} /> Suggested Data Entities (Not Client-Confirmed)
-              </h4>
-              <ul className="bp-list">
-                {blueprint.data_entities.map((ent) => (
-                  <li key={ent.name}>
-                    <strong>{ent.name}</strong>{' '}
-                    <span className="badge badge-priority-high">
-                      {ent.source_status === 'suggested_from_brief'
-                        ? 'Suggested (Inferred)'
-                        : 'Assumption'}
-                    </span>
-                    <div className="req-rationale">{ent.purpose}</div>
-                    <code>{ent.key_fields.join(', ')}</code>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="bp-subcard">
-              <h4 className="bp-heading">
-                <Server size={15} /> API Endpoints
-              </h4>
-              <ul className="bp-list">
-                {blueprint.suggested_endpoints.map((ep, idx) => (
-                  <li key={`${ep.method}-${ep.path}-${idx}`}>
-                    <code>
-                      {ep.method} {ep.path}
-                    </code>{' '}
-                    <span
-                      className={`badge ${
-                        ep.source_status === 'confirmed_from_requirements'
-                          ? 'badge-high'
-                          : 'badge-medium'
-                      }`}
-                    >
-                      {ep.source_status === 'confirmed_from_requirements'
-                        ? 'Confirmed'
-                        : ep.source_status === 'suggested_extension'
-                          ? 'Suggested'
+            {/* Architecture Layers */}
+            <div className="bp-block">
+              <h3 className="bp-section-heading">
+                <Layers size={16} /> Recommended Architecture
+              </h3>
+              <div className="bp-arch-grid">
+                {blueprint.architecture.map((layer) => (
+                  <div key={layer.layer} className="bp-box">
+                    <div className="bp-box-top">
+                      <span className="bp-box-kicker">{layer.layer}</span>
+                      <span
+                        className={`editorial-status-chip ${
+                          layer.source_status === 'confirmed_by_client'
+                            ? 'chip-confirmed'
+                            : 'chip-unclear'
+                        }`}
+                      >
+                        {layer.source_status === 'confirmed_by_client'
+                          ? 'Client Confirmed'
                           : 'Assumption'}
-                    </span>{' '}
-                    <div>
-                      {ep.summary}
-                      {ep.linked_requirement_ids?.length > 0 && (
-                        <span className="source-chip">
-                          {' '}
-                          · Linked: {ep.linked_requirement_ids.join(', ')}
+                      </span>
+                    </div>
+                    <div className="bp-box-title">{layer.recommendation}</div>
+                    <p className="editorial-body-muted">{layer.rationale}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Functional Features vs Delivery Constraints */}
+            <div className="bp-two-col">
+              <div className="bp-box">
+                <h3 className="bp-section-heading">
+                  MVP Functional Features ({blueprint.in_scope_features.length})
+                </h3>
+                {blueprint.in_scope_features.length === 0 ? (
+                  <p className="editorial-body-muted">No confirmed functional MVP features yet.</p>
+                ) : (
+                  <ul className="bp-bullets">
+                    {blueprint.in_scope_features.map((feat) => (
+                      <li key={feat.source_id}>
+                        <code className="editorial-code-id">{feat.source_id}</code>{' '}
+                        <strong>[{feat.category}]</strong> {feat.original_text || feat.title}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="bp-box">
+                <h3 className="bp-section-heading">
+                  Delivery &amp; Resource Constraints ({(blueprint.delivery_constraints || []).length})
+                </h3>
+                {!blueprint.delivery_constraints || blueprint.delivery_constraints.length === 0 ? (
+                  <p className="editorial-body-muted">
+                    No explicit timeline, budget, or hosting constraints confirmed.
+                  </p>
+                ) : (
+                  <ul className="bp-bullets">
+                    {blueprint.delivery_constraints.map((con) => (
+                      <li key={`${con.source_id}-${con.constraint_type}`}>
+                        <code className="editorial-code-id">{con.source_id}</code>{' '}
+                        <strong>[{con.category}]</strong> {con.text}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            {blueprint.pending_clarification_items.length > 0 && (
+              <div className="bp-box">
+                <h3 className="bp-section-heading">
+                  Pending Clarification ({blueprint.pending_clarification_items.length})
+                </h3>
+                <ul className="bp-bullets">
+                  {blueprint.pending_clarification_items.map((item) => (
+                    <li key={item.source_id}>
+                      <code className="editorial-code-id">{item.source_id}</code>{' '}
+                      <strong>[{item.category}]</strong> {item.title}
+                      {item.original_text && (
+                        <span className="question-source-note"> ({item.original_text})</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Entities & APIs */}
+            <div className="bp-two-col">
+              <div className="bp-box">
+                <h3 className="bp-section-heading">
+                  <Database size={15} /> Suggested Data Entities (Not Client-Confirmed)
+                </h3>
+                <ul className="bp-bullets">
+                  {blueprint.data_entities.map((ent) => (
+                    <li key={ent.name}>
+                      <strong>{ent.name}</strong>{' '}
+                      <span className="editorial-status-chip chip-unclear">
+                        {ent.source_status === 'suggested_from_brief'
+                          ? 'Suggested (Inferred)'
+                          : 'Assumption'}
+                      </span>
+                      <div className="editorial-body-muted">{ent.purpose}</div>
+                      <code>{ent.key_fields.join(', ')}</code>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="bp-box">
+                <h3 className="bp-section-heading">
+                  <Server size={15} /> API Endpoints
+                </h3>
+                <ul className="bp-bullets">
+                  {blueprint.suggested_endpoints.map((ep, idx) => (
+                    <li key={`${ep.method}-${ep.path}-${idx}`}>
+                      <code>
+                        {ep.method} {ep.path}
+                      </code>{' '}
+                      <span
+                        className={`editorial-status-chip ${
+                          ep.source_status === 'confirmed_from_requirements'
+                            ? 'chip-confirmed'
+                            : 'chip-neutral'
+                        }`}
+                      >
+                        {ep.source_status === 'confirmed_from_requirements'
+                          ? 'Confirmed'
+                          : ep.source_status === 'suggested_extension'
+                            ? 'Suggested'
+                            : 'Assumption'}
+                      </span>
+                      <div className="editorial-body-muted">
+                        {ep.summary}
+                        {ep.linked_requirement_ids?.length > 0 && (
+                          <span> · Linked: {ep.linked_requirement_ids.join(', ')}</span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {/* 6-Stage Roadmap */}
+            <div className="bp-block">
+              <h3 className="bp-section-heading">
+                <GitBranch size={16} /> 6-Stage Delivery Roadmap
+              </h3>
+              <div className="bp-roadmap-grid">
+                {blueprint.delivery_roadmap.map((phase) => (
+                  <div key={phase.phase} className="bp-box">
+                    <div className="bp-box-top">
+                      <span className="bp-box-kicker">{phase.stage || 'Stage'}</span>
+                      {phase.linked_requirement_ids?.length > 0 && (
+                        <span className="editorial-cat-chip">
+                          {phase.linked_requirement_ids.join(', ')}
                         </span>
                       )}
                     </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {/* 6-Stage Roadmap */}
-          <div className="bp-section">
-            <h4 className="bp-heading">
-              <GitBranch size={16} /> 6-Stage Delivery Roadmap
-            </h4>
-            <div className="bp-roadmap-grid">
-              {blueprint.delivery_roadmap.map((phase) => (
-                <div key={phase.phase} className="bp-subcard">
-                  <div className="bp-subcard-top">
-                    <span className="bp-layer-name">{phase.stage || 'Stage'}</span>
-                    {phase.linked_requirement_ids?.length > 0 && (
-                      <span className="req-category">
-                        {phase.linked_requirement_ids.join(', ')}
-                      </span>
+                    <div className="bp-box-title">{phase.phase}</div>
+                    <p className="editorial-body-muted">{phase.focus}</p>
+                    <ul className="bp-bullets">
+                      {phase.deliverables.map((d, idx) => (
+                        <li key={idx}>{d}</li>
+                      ))}
+                    </ul>
+                    {phase.dependencies?.length > 0 && (
+                      <div className="question-source-note">
+                        <strong>Depends on:</strong> {phase.dependencies.join('; ')}
+                      </div>
+                    )}
+                    {phase.unresolved_decisions?.length > 0 && (
+                      <div className="req-detail-question">
+                        <strong>Unresolved decisions:</strong>{' '}
+                        {phase.unresolved_decisions.join(' | ')}
+                      </div>
                     )}
                   </div>
-                  <div className="bp-layer-rec">{phase.phase}</div>
-                  <p className="req-rationale">{phase.focus}</p>
-                  <ul className="bp-list">
-                    {phase.deliverables.map((d, idx) => (
-                      <li key={idx}>{d}</li>
-                    ))}
-                  </ul>
-                  {phase.dependencies?.length > 0 && (
-                    <div className="source-chip">
-                      <strong>Depends on:</strong> {phase.dependencies.join('; ')}
-                    </div>
-                  )}
-                  {phase.unresolved_decisions?.length > 0 && (
-                    <div className="inline-question">
-                      <strong>Unresolved decisions:</strong>{' '}
-                      {phase.unresolved_decisions.join(' | ')}
-                    </div>
-                  )}
-                </div>
-              ))}
+                ))}
+              </div>
+            </div>
+
+            {/* Explicit Assumptions */}
+            <div className="bp-assumptions-panel">
+              <h3>Explicit Assumptions ({blueprint.explicit_assumptions.length})</h3>
+              {blueprint.explicit_assumptions.length === 0 ? (
+                <p className="editorial-body-muted">
+                  All major architectural and delivery choices were confirmed by the stakeholder.
+                </p>
+              ) : (
+                <ul className="bp-bullets">
+                  {blueprint.explicit_assumptions.map((asm) => (
+                    <li key={asm.id}>
+                      <code className="editorial-code-id">{asm.id}</code>{' '}
+                      <strong>[{asm.category}]</strong> {asm.assumption}{' '}
+                      <span className="question-source-note">— Reason: {asm.reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
-
-          {/* Explicit Assumptions */}
-          <div className="bp-assumptions-box">
-            <h4>
-              Explicit Assumptions ({blueprint.explicit_assumptions.length})
-            </h4>
-            {blueprint.explicit_assumptions.length === 0 ? (
-              <p className="req-rationale">
-                All major architectural and delivery choices were confirmed by the stakeholder.
-              </p>
-            ) : (
-              <ul className="bp-list">
-                {blueprint.explicit_assumptions.map((asm) => (
-                  <li key={asm.id}>
-                    <span className="req-id">{asm.id}</span>{' '}
-                    <strong>[{asm.category}]</strong> {asm.assumption}{' '}
-                    <span className="source-chip">— Reason: {asm.reason}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </section>
   )
 }

@@ -1,161 +1,194 @@
-# BriefReady — Structured Client Requirement Analysis Platform
+# BriefReady — Client Brief Intelligence Platform
 
 **Team:** Runtime Terror  
-**Team Leader:** Abhinav Mohan  
-**Team Member:** Abhishek Singh  
-**Repository:** `runtime-terror-briefready` (Hackathon Round 2 Submission)
+**Repository:** `runtime-terror-briefready`  
+**Hackathon Submission:** Round 2 Working MVP
 
-BriefReady helps software engineers and project teams convert unstructured client emails, chat dumps, and requirement documents into structured, actionable engineering specifications. Every analyzed brief is classified into three clear categories—**Confirmed**, **Unclear**, and **Missing**—alongside prioritized client clarification questions, a transparent readiness score, and exportable Markdown/JSON reports.
+BriefReady turns unstructured client emails, chat dumps, and project briefs into structured, actionable engineering specifications—classifying **Confirmed**, **Unclear**, and **Missing** requirements, running interactive multi-round clarification, surfacing evidence-backed risks, and generating an engineering blueprint.
+
+> **Engine Transparency:** The active analysis engine is a **deterministic, rule-based NLP/heuristic analyzer** (`RuleBasedRequirementAnalyzer`, `is_llm: false`) requiring **zero paid APIs or external LLM keys**. A modular `BaseRequirementAnalyzer` interface and non-active `GeminiRequirementAnalyzer` stub are included for optional future LLM integration.
 
 ---
 
-## Implemented Features vs. Planned Features
+## Screenshots
 
-We maintain strict honesty about what runs today versus what is designed for future expansion:
+### Desktop Workspace (`1440×900`)
+![BriefReady Desktop Workspace](docs/screenshots/workspace-desktop.png)
+
+### Mobile Responsive View (`390×844`)
+![BriefReady Mobile View](docs/screenshots/workspace-mobile.png)
+
+---
+
+## Problem Statement
+
+Developers, freelancers, and product teams routinely receive vague, unstructured client requests (*"Build an app like Uber, make it fast and modern, ASAP"*). Missing authentication rules, omitted budgets/timelines, ambiguous performance claims, and hidden third-party integration dependencies lead to inaccurate estimates, mid-sprint rework, and scope creep.
+
+## Solution Overview
+
+BriefReady provides a structured discovery workflow before code is written:
+1. **Ingest** raw text or uploaded files (`.txt`, `.md`, `.markdown`, `.csv`, `.json`).
+2. **Classify** statements into **Confirmed** (with source quotes and functional vs. constraint separation), **Unclear** (with ambiguity explanations), and **Missing** (across 10 core discovery dimensions).
+3. **Clarify** open questions interactively across multiple rounds, promoting decisive client answers into confirmed scope and recalculating the **Readiness Score (0–100)**.
+4. **Assess Risks** with explainable conflicts and explicit `Potential Gap` labels.
+5. **Synthesize a Project Blueprint** separating client-confirmed architecture and MVP functional scope from delivery constraints and explicitly labeled assumptions.
+
+---
+
+## Key Features
 
 ### Implemented (Working Today — Zero Paid APIs)
-- **FastAPI REST Backend (`backend/`)**:
-  - Health check endpoint (`GET /api/health`) and live sample presets (`GET /api/samples`).
-  - Pydantic v2 request validation and consistent structured error responses (`413`, `415`, `422`, `500`).
-  - **Deterministic Rule-Based Requirement Analyzer (`RuleBasedRequirementAnalyzer`)**: Splits unstructured text and bullet lists into candidate clauses, separates functional requirements (`requirement_kind="functional"`) from delivery constraints (`Timeline & Milestones`, `Budget & Resource Constraints`), extracts concrete facts (`₹`/`$`/`€`/`£` budgets, deadlines like `30 days`, platforms, payment providers, user volumes), audits 10 discovery dimensions, computes a 0–100 Readiness Score, and synthesizes prioritized Clarification Questions.
-  - **Interactive Requirement Clarification Engine (`POST /api/clarify`)**: Multi-round session-backed refinement (`AnalysisSessionStore`) where stakeholder answers promote resolved items into Confirmed Requirements, clear open gaps, reject tentative replies from inflating scores, and recalculate Readiness Score deltas.
-  - **Explainable Risk & Conflict Detection (`RiskItem`, `POST /api/risks`)**: Flags timeline/budget vs. scope conflicts, competing tech stacks, unauthenticated sensitive workflows, unbounded uploads/payments, and scope creep—every risk cites exact brief evidence or labels itself `Potential Gap`.
-  - **Automated Project Blueprint Generator (`POST /api/blueprint`)**: Synthesizes recommended architecture layers (`Client Confirmed` vs. `Assumption`), separated MVP functional features vs. delivery constraints, domain-aware suggested data entities (e.g. e-commerce `Product`, `Cart`, `CartItem`, `Order`, `OrderItem` without hallucinating unsupported warehouse/barcode endpoints), confirmed vs. suggested REST endpoints, a 6-stage roadmap (`Discovery`, `Architecture`, `Implementation`, `Integration`, `Testing`, `Deployment`) with dependencies and unresolved decisions, explicit assumptions, and Markdown blueprint export.
-  - **Modular Document Processor (`DocumentProcessor`)**: Registry-based parser supporting `.txt`, `.md`, `.markdown`, `.csv`, and `.json` uploads (`POST /api/analyze-file`) with chunked size limits, binary-content detection, JSON depth protection, and filename sanitization.
-  - **Pluggable Engine Interface (`BaseRequirementAnalyzer`)**: Clean abstraction plus a non-active `GeminiRequirementAnalyzer` stub showing exactly where a future LLM provider plugs in.
-- **React + Vite SaaS Frontend (`frontend/`)**:
-  - Responsive dashboard using React 19, Vite, CSS, and `lucide-react`.
-  - Live backend connection status pill with manual re-check and active engine disclosure banner.
-  - Dual input workflow: paste raw text or drag-and-drop `.txt`/`.md`/`.csv`/`.json` files.
-  - One-click loading of 3 realistic sample client briefs from the backend.
-  - Overview card with Readiness Score gauge (`+pts` delta on clarification), 5 KPI cards (`Confirmed`, `Unclear`, `Missing`, `Risks`, `Questions`), detected domains, and covered dimensions.
-  - Filter tabs (`All Sections`, `Confirmed`, `Unclear`, `Missing`, `Risks & Conflicts`, `Clarify`, `Blueprint`) and live keyword search.
-  - Interactive Clarification Questions panel with answer inputs, live re-analysis, resolved clarifications history log, and individual/bulk copy-to-clipboard.
-  - Explainable Risks & Conflicts cards and Automated Project Blueprint view with Markdown export.
-  - Client-side export to structured **Markdown (`.md`)** and raw **JSON (`.json`)**.
-- **Automated Test Suite (`backend/tests/`)**:
-  - 41 `pytest` tests covering the rule-based analyzer, currency/deadline/volume/platform extraction, Phase A interactive clarification, Phase B explainable risks/conflicts, Phase C domain-aware blueprint generation, clarification count consistency, analyzer factory & interface contract, Gemini stub behavior, document parser validation/security, CORS/security headers, and FastAPI endpoints.
+- **Editorial SaaS Workspace (`frontend/`)**:
+  - Multi-page navigation via persistent navy sidebar (**Workspace**, **Blueprints**, **History**, **Export Center**, **Settings**) plus **Clarification Workspace** and **Risk Assessment** views.
+  - **Client Brief Card**: Paste unstructured text, drag-and-drop or upload `.txt`/`.md`/`.csv`/`.json` documents, or load 3 live sample client briefs.
+  - **Brief Readiness Card**: Circular readiness gauge (`0–100%`), live verdict, score breakdown, and Confirmed / Unclear / Missing counts.
+  - **Requirement Cards**: Color-coded **Confirmed Requirements**, **Unclear Requirements**, and **Missing Requirements** cards with expandable evidence, rationale, and client questions.
+  - **Next Steps Action Bar**: Direct workflow navigation to **Answer Clarifications**, **View Risks**, **Generate Blueprint**, and **Export Report**.
+  - **Session History & Export Center**: Browser-persisted analysis history (`localStorage`) plus one-click **Markdown (`.md`)**, **JSON (`.json`)**, **Blueprint (`.md`)**, and **Clipboard** exports.
+- **FastAPI Backend (`backend/`)**:
+  - **Rule-Based Requirement Analyzer (`RuleBasedRequirementAnalyzer`)**: Clause segmentation, functional vs. constraint separation (`Timeline & Milestones`, `Budget & Resource Constraints`), quantitative fact extraction (`₹`/`$`/`€`/`£` budgets, deadlines such as `30 days`, browser/device platforms, payment providers, user volumes), 10-dimension discovery audit, and transparent Readiness Score calculation.
+  - **Interactive Clarification Engine (`POST /api/clarify`)**: Bounded LRU `AnalysisSessionStore` (`max_sessions=200`) plus stateless `brief_text` fallback; rejects tentative answers (`TBD`/`maybe`) from inflating readiness scores.
+  - **Explainable Risk & Conflict Detection (`POST /api/risks`)**: Detects scope-vs-timeline/budget conflicts, competing tech stacks, unauthenticated sensitive workflows, unbounded uploads/payments, and scope creep—linking every risk to brief evidence or a `Potential Gap`.
+  - **Automated Project Blueprint Generator (`POST /api/blueprint`)**: Produces client-confirmed vs. assumed architecture layers, separated MVP functional features vs. delivery constraints, domain-aware suggested data entities (e.g., e-commerce `Product`, `Cart`, `CartItem`, `Order`, `OrderItem` without hallucinating unsupported warehouse/barcode endpoints), confirmed vs. suggested REST endpoints, a 6-stage roadmap (`Discovery`, `Architecture`, `Implementation`, `Integration`, `Testing`, `Deployment`), and explicit assumptions.
+  - **Hardened Document Upload Pipeline (`POST /api/analyze-file`)**: Chunked upload reading capped at 2 MB, null-byte/binary file rejection (`415`), JSON depth limit (`max_depth=32`), and path-traversal filename sanitization.
 
 ### Planned (Future Roadmap — Not Active in Free MVP)
-- **Google Gemini LLM Integration**: Implementing `GeminiRequirementAnalyzer.analyze()` using `GEMINI_API_KEY` for semantic summarization and domain-specific edge-case discovery while preserving the exact `BriefAnalysisResponse` contract.
-- **Rich Binary Document Parsing**: Registering `.pdf` (`pypdf`) and `.docx` (`python-docx`) extractors in `DocumentProcessor`.
-- **Workspace Persistence & Auth**: Saving historical brief analyses per client/project in PostgreSQL/SQLite.
+- **Google Gemini LLM Integration**: Implementing `GeminiRequirementAnalyzer.analyze()` using `GEMINI_API_KEY` behind `BaseRequirementAnalyzer`.
+- **Binary Document Formats**: Registering `.pdf` and `.docx` extractors in `DocumentProcessor`.
+- **Database Persistence & Authentication**: Multi-user workspaces backed by PostgreSQL/SQLite.
 
 ---
 
-## Project Structure
+## How the Application Works
+
+1. The React frontend checks backend availability via `GET /api/health` and fetches demo presets via `GET /api/samples`.
+2. Submitting text (`POST /api/analyze`) or a file (`POST /api/analyze-file`) validates input with Pydantic v2 (or `DocumentProcessor` for files) and executes `RuleBasedRequirementAnalyzer.analyze()`.
+3. The backend stores the session in `AnalysisSessionStore` and returns `BriefAnalysisResponse` containing `summary` (`readiness_score`, `extracted_facts`), `confirmed_requirements`, `unclear_requirements`, `missing_requirements`, `clarification_questions`, and `risks`.
+4. Answering questions in **Clarification Workspace** posts to `POST /api/clarify`, which re-analyzes the original brief with accumulated answers and returns updated requirements, risks, and `score_delta_from_previous`.
+5. Clicking **Generate Blueprint** posts to `POST /api/blueprint`, synthesizing `ProjectBlueprintResponse` directly from the latest analyzed session.
+
+---
+
+## Technology Stack
+
+- **Frontend:** React 19, Vite, CSS, Lucide React
+- **Backend:** Python 3, FastAPI, Pydantic v2, Uvicorn
+- **Analysis Engine:** Deterministic rule-based NLP and heuristic requirement analysis (`RuleBasedRequirementAnalyzer`)
+- **Testing:** `pytest`, `httpx` / FastAPI `TestClient`, ESLint
+
+---
+
+## System Architecture
 
 ```text
-runtime-terror-briefready/
-├── README.md
-├── .gitignore
-├── backend/
-│   ├── .env.example
-│   ├── requirements.txt
-│   ├── pytest.ini
-│   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py
-│   │   ├── config.py
-│   │   ├── schemas.py
-│   │   ├── routers/
-│   │   │   ├── __init__.py
-│   │   │   └── analysis.py
-│   │   └── services/
-│   │       ├── __init__.py
-│   │       ├── analyzer_base.py
-│   │       ├── blueprint_generator.py
-│   │       ├── document_parser.py
-│   │       ├── gemini_analyzer.py
-│   │       ├── risk_detector.py
-│   │       ├── rule_based_analyzer.py
-│   │       └── session_store.py
-│   └── tests/
-│       ├── __init__.py
-│       ├── test_analyzer.py
-│       ├── test_api.py
-│       ├── test_blueprint.py
-│       ├── test_clarification.py
-│       ├── test_document_parser.py
-│       └── test_risks.py
-├── frontend/
-│   ├── package.json
-│   ├── vite.config.js
-│   └── src/
-│       ├── App.jsx
-│       ├── App.css
-│       ├── index.css
-│       ├── api/client.js
-│       ├── utils/exportReport.js
-│       └── components/
-│           ├── HeaderBar.jsx
-│           ├── BriefInputPanel.jsx
-│           ├── AnalysisDashboard.jsx
-│           ├── RisksPanel.jsx
-│           └── BlueprintPanel.jsx
-├── samples/
-│   ├── client-portal-brief.md
-│   └── requirements-table.csv
-└── docs/
-    ├── ARCHITECTURE.md
-    ├── API.md
-    ├── TEST_CASES.md
-    ├── DEMO_GUIDE.md
-    └── PROGRESS.md
+React + Vite Frontend (frontend/)
+  ├── GET  /api/health       ──▶ Health & Active Engine Disclosure
+  ├── GET  /api/samples      ──▶ Sample Client Briefs
+  ├── POST /api/analyze      ──▶ Pydantic Validation ──▶ RuleBasedRequirementAnalyzer ──▶ SessionStore
+  ├── POST /api/analyze-file ──▶ DocumentProcessor   ──▶ RuleBasedRequirementAnalyzer ──▶ SessionStore
+  ├── POST /api/clarify      ──▶ SessionStore Lookup ──▶ Multi-Round Re-Analysis      ──▶ SessionStore
+  ├── POST /api/risks        ──▶ SessionStore / Text ──▶ detect_risks()
+  └── POST /api/blueprint    ──▶ SessionStore / Text ──▶ generate_project_blueprint()
 ```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for full pipeline details.
 
 ---
 
-## Installation & Local Setup (Windows 11 / PowerShell)
+## Quick Start (Local Setup)
 
 ### Prerequisites
-- Python 3.11+ (verified on Python 3.12.1)
-- Node.js LTS + npm
+- Python 3.11+
+- Node.js LTS & npm
 
 ### 1. Backend Setup
-From the repository root (`runtime-terror-briefready/`):
+From the cloned repository root:
+
 ```powershell
 cd backend
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
+.\.venv\Scripts\activate
+pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
 ```
 
-Start the FastAPI server:
-```powershell
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
-Interactive Swagger API docs will be available at `http://127.0.0.1:8000/docs`.
+*(On macOS/Linux, activate the virtual environment with `source .venv/bin/activate`.)*  
+Optional environment overrides can be copied from `backend/.env.example` (`BRIEFREADY_CORS_ORIGINS`, `BRIEFREADY_ENGINE`, `BRIEFREADY_MAX_UPLOAD_BYTES`) and passed via `--env-file .env` or shell environment variables.
+
+- **Local Backend URL:** `http://127.0.0.1:8000`
+- **Swagger API Docs:** `http://127.0.0.1:8000/docs`
 
 ### 2. Frontend Setup
 Open a second terminal from the repository root:
+
 ```powershell
 cd frontend
-npm.cmd install
-npm.cmd run dev
+npm install
+npm run dev
 ```
-Open `http://localhost:5173` in your browser. Vite automatically proxies `/api/*` requests to `http://127.0.0.1:8000`.
+
+- **Local Frontend URL:** `http://localhost:5173` (Vite proxies `/api/*` requests to `http://127.0.0.1:8000` automatically via `vite.config.js`).
+- **Production API URL:** Set `VITE_API_BASE_URL` (see `frontend/.env.example`) when deploying frontend and backend on separate origins.
 
 ---
 
-## Running Tests & Verification
+## API Documentation
 
-### Backend Tests (`pytest`)
-From `backend/`:
+Full request/response schemas and error codes are documented in [docs/API.md](docs/API.md):
+
+| Method | Endpoint | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Backend liveness, active engine, and supported upload formats |
+| `GET` | `/api/samples` | Built-in sample client briefs for testing and demos |
+| `POST` | `/api/analyze` | Analyze raw text brief (`AnalyzeBriefRequest`) |
+| `POST` | `/api/analyze-file` | Extract and analyze `.txt`, `.md`, `.csv`, `.json` upload |
+| `POST` | `/api/clarify` | Apply stakeholder answers and re-analyze session |
+| `POST` | `/api/risks` | Explainable risk and conflict detection |
+| `POST` | `/api/blueprint` | Generate architecture, scope, entities, APIs, and 6-stage roadmap |
+
+---
+
+## Testing Instructions
+
+### Backend Test Suite (`pytest`)
+From `backend/` with `.venv` activated:
+
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -v
+pytest -v
 ```
+
+Covers **41 automated tests** across `tests/test_analyzer.py`, `tests/test_api.py`, `tests/test_blueprint.py`, `tests/test_clarification.py`, `tests/test_document_parser.py`, and `tests/test_risks.py`.
 
 ### Frontend Lint & Production Build
+From `frontend/`:
+
 ```powershell
-cd D:\Runtimeterror\frontend
-npm.cmd run lint
-npm.cmd run build
+npm run lint
+npm run build
 ```
+
+See [docs/TEST_CASES.md](docs/TEST_CASES.md) and [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md) for manual QA and hackathon demo walkthrough steps.
+
+---
+
+## Known Limitations
+
+1. **Deterministic Rule-Based NLP vs. Semantic LLMs:** The active engine uses regex, domain rules, and heuristic scoring (`is_llm: false`). Unfamiliar phrasing outside the built-in discovery rules is not interpreted semantically until the optional Gemini adapter is implemented.
+2. **Supported Document Uploads:** Currently accepts `.txt`, `.md`, `.markdown`, `.csv`, and `.json` up to 2 MB; `.pdf` and `.docx` binaries are intentionally rejected (`415 UNSUPPORTED_FILE_TYPE`) in the zero-dependency MVP.
+3. **In-Memory Backend Sessions:** Multi-round clarification sessions live in a bounded in-memory LRU cache (`max_sessions=200`); history persistence in the browser uses `localStorage`.
+4. **Environment File Loading:** `backend/app/config.py` reads process environment variables (`os.getenv`), so `.env` overrides require `--env-file .env` with Uvicorn or exported shell variables.
+
+---
+
+## Team Runtime Terror — Contributions
+
+- **Abhinav Mohan (Team Leader):** Full-stack architecture, FastAPI REST API, deterministic rule-based analyzer, Phases A–C (interactive clarification, explainable risk detection, domain-aware project blueprint generator), editorial React UI recreation, and end-to-end QA.
+- **Abhishek Singh (Team Member):** Backend analyzer factory (`create_analyzer`), environment configuration template (`backend/.env.example`), unified validation & constraint classification refinements, expanded API/clarification test suite, and API/architecture documentation.
 
 ---
 
 ## Documentation Index
+
 - [Architecture Documentation](docs/ARCHITECTURE.md)
 - [REST API Documentation](docs/API.md)
 - [Sample Test Cases](docs/TEST_CASES.md)

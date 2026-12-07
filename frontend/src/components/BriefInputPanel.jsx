@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react'
 import {
   ArrowRight,
+  ChevronDown,
+  ChevronUp,
   FileText,
-  FileUp,
   Layers,
   Loader2,
+  Paperclip,
   Sparkles,
-  Trash2,
-  Upload,
   X,
 } from 'lucide-react'
 
@@ -33,10 +33,11 @@ export function BriefInputPanel({
 }) {
   const fileInputRef = useRef(null)
   const [isDragging, setIsDragging] = useState(false)
+  const [showSamplePicker, setShowSamplePicker] = useState(false)
+  const [showMetaInputs, setShowMetaInputs] = useState(false)
 
   const trimmedLength = briefText.trim().length
   const meaningfulWords = (briefText.match(/[A-Za-z0-9]{2,}/g) || []).length
-  const wordCount = briefText.trim() ? briefText.trim().split(/\s+/).length : 0
 
   const canSubmit =
     !isAnalyzing &&
@@ -47,6 +48,7 @@ export function BriefInputPanel({
   function handleFileChange(event) {
     const file = event.target.files?.[0]
     if (file) {
+      onInputModeChange('file')
       onSelectFile(file)
     }
   }
@@ -56,6 +58,7 @@ export function BriefInputPanel({
     setIsDragging(false)
     const file = event.dataTransfer.files?.[0]
     if (file) {
+      onInputModeChange('file')
       onSelectFile(file)
     }
   }
@@ -67,248 +70,231 @@ export function BriefInputPanel({
   }
 
   return (
-    <section className="input-grid" aria-label="Project brief input">
-      <div className="card input-card">
-        <div className="card-header-row">
-          <div>
-            <h1 className="card-title">Analyze Client Project Brief</h1>
-            <p className="card-subtitle">
-              Paste an unstructured email, chat dump, or specification file to classify{' '}
-              <span className="text-confirmed">Confirmed</span>,{' '}
-              <span className="text-unclear">Unclear</span>, and{' '}
-              <span className="text-missing">Missing</span> requirements.
-            </p>
-          </div>
-
-          <div className="mode-tabs" role="tablist" aria-label="Input mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={inputMode === 'text'}
-              className={`mode-tab ${inputMode === 'text' ? 'active' : ''}`}
-              onClick={() => onInputModeChange('text')}
-            >
-              <FileText size={15} />
-              <span>Paste Brief</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={inputMode === 'file'}
-              className={`mode-tab ${inputMode === 'file' ? 'active' : ''}`}
-              onClick={() => onInputModeChange('file')}
-            >
-              <FileUp size={15} />
-              <span>Upload Document</span>
-            </button>
-          </div>
+    <div
+      className={`editorial-card brief-card ${isDragging ? 'card-dragging' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault()
+        setIsDragging(true)
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={handleDrop}
+    >
+      <div className="editorial-card-head">
+        <div className="card-heading-wrap">
+          <FileText size={18} strokeWidth={1.8} className="card-heading-icon" />
+          <h2 className="editorial-card-title">Client Brief</h2>
         </div>
 
-        <form onSubmit={onSubmit} className="brief-form">
-          <div className="meta-fields">
-            <label className="field">
-              <span className="field-label">Project Name (optional)</span>
-              <input
-                type="text"
-                className="text-input"
-                placeholder="e.g., Northstar Client Portal"
-                value={projectName}
-                onChange={(e) => onProjectNameChange(e.target.value)}
-                maxLength={120}
-              />
-            </label>
-            <label className="field">
-              <span className="field-label">Client / Stakeholder (optional)</span>
-              <input
-                type="text"
-                className="text-input"
-                placeholder="e.g., Acme Corp"
-                value={clientName}
-                onChange={(e) => onClientNameChange(e.target.value)}
-                maxLength={120}
-              />
-            </label>
-          </div>
-
-          {inputMode === 'text' ? (
-            <div className="field">
-              <div className="textarea-header">
-                <span className="field-label">Unstructured Client Request</span>
-                <span className="char-counter">
-                  {wordCount} words · {trimmedLength} chars
-                  {trimmedLength > 0 && (trimmedLength < 15 || meaningfulWords < 3) && (
-                    <span className="counter-warn"> (min 15 chars &amp; 3 words)</span>
-                  )}
-                </span>
-              </div>
-              <textarea
-                className="brief-textarea"
-                rows={9}
-                placeholder="Paste client emails, meeting notes, or bulleted feature ideas here..."
-                value={briefText}
-                onChange={(e) => onBriefTextChange(e.target.value)}
-              />
-            </div>
-          ) : (
-            <div className="field">
-              <span className="field-label">
-                Upload Requirement File (<code>.txt</code>, <code>.md</code>,{' '}
-                <code>.csv</code>, <code>.json</code> — max 2 MB)
-              </span>
-              <div
-                className={`dropzone ${isDragging ? 'dragging' : ''} ${
-                  selectedFile ? 'has-file' : ''
-                }`}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  setIsDragging(true)
-                }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    fileInputRef.current?.click()
-                  }
-                }}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept={SUPPORTED_EXTENSIONS}
-                  className="hidden-file-input"
-                  onChange={handleFileChange}
-                />
-                {selectedFile ? (
-                  <div className="selected-file-box" onClick={(e) => e.stopPropagation()}>
-                    <div className="selected-file-info">
-                      <FileText size={22} className="file-icon" />
-                      <div>
-                        <div className="selected-file-name">{selectedFile.name}</div>
-                        <div className="selected-file-meta">
-                          {formatBytes(selectedFile.size)} · Ready to extract & analyze
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-icon"
-                      onClick={() => {
-                        onSelectFile(null)
-                        if (fileInputRef.current) {
-                          fileInputRef.current.value = ''
-                        }
-                      }}
-                      aria-label="Remove selected file"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="dropzone-prompt">
-                    <div className="dropzone-icon-wrap">
-                      <Upload size={22} />
-                    </div>
-                    <p className="dropzone-title">
-                      Drag and drop a client brief file here, or click to browse
-                    </p>
-                    <p className="dropzone-hint">
-                      Parsed cleanly on the FastAPI backend via modular DocumentProcessor
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          <div className="form-footer">
-            <div className="form-actions">
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={!canSubmit}
-              >
-                {isAnalyzing ? (
-                  <>
-                    <Loader2 size={16} className="spin" />
-                    <span>Analyzing Requirements…</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles size={16} />
-                    <span>Analyze Brief</span>
-                    <ArrowRight size={15} />
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={onClear}
-                disabled={isAnalyzing}
-              >
-                <Trash2 size={15} />
-                <span>Clear</span>
-              </button>
-            </div>
-
-            {!isBackendOnline && (
-              <span className="offline-hint">
-                Backend looks offline — start FastAPI on port 8000 before running analysis.
-              </span>
-            )}
-          </div>
-        </form>
+        <p className="card-head-hint">
+          Paste a brief, upload a file or{' '}
+          <button
+            type="button"
+            className="inline-coral-link"
+            onClick={() => setShowSamplePicker((prev) => !prev)}
+          >
+            try a sample
+          </button>
+        </p>
       </div>
 
-      <aside className="card samples-card" aria-label="Sample briefs and architecture info">
-        <div className="samples-header">
-          <Layers size={17} />
-          <h2>Try Sample Client Briefs</h2>
-        </div>
-        <p className="samples-subtext">
-          Load a realistic brief to test live rule-based classification across different readiness levels.
-        </p>
-
-        <div className="sample-list">
+      {/* Sample Brief Selector Drawer (populated dynamically from GET /api/samples) */}
+      {showSamplePicker && (
+        <div className="sample-picker-drawer" role="region" aria-label="Sample client briefs">
+          <div className="sample-picker-head">
+            <span>Select a sample brief to load:</span>
+            <button
+              type="button"
+              className="btn-icon-tiny"
+              onClick={() => setShowSamplePicker(false)}
+              aria-label="Close sample selector"
+            >
+              <X size={14} />
+            </button>
+          </div>
           {samples.length === 0 ? (
-            <div className="sample-empty">
-              Connect to the FastAPI backend to load live sample briefs, or paste your own text on the left.
-            </div>
+            <p className="sample-picker-empty">
+              Backend offline — start FastAPI on port 8000 to load live sample briefs.
+            </p>
           ) : (
-            samples.map((sample) => (
-              <button
-                key={sample.id}
-                type="button"
-                className="sample-item"
-                onClick={() => onApplySample(sample)}
-              >
-                <div className="sample-item-top">
-                  <span className="sample-item-title">{sample.title}</span>
-                  <span className="sample-tag">{sample.tag}</span>
+            <div className="sample-picker-grid">
+              {samples.map((sample) => (
+                <button
+                  key={sample.id}
+                  type="button"
+                  className="sample-picker-item"
+                  onClick={() => {
+                    onApplySample(sample)
+                    setShowSamplePicker(false)
+                  }}
+                >
+                  <div className="sample-picker-top">
+                    <strong>{sample.title}</strong>
+                    <span className="sample-pill-tag">{sample.tag}</span>
+                  </div>
+                  <span>{sample.description}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <form onSubmit={onSubmit} className="brief-card-form">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={SUPPORTED_EXTENSIONS}
+          className="hidden-file-input"
+          onChange={handleFileChange}
+        />
+
+        {inputMode === 'file' && selectedFile ? (
+          <div className="uploaded-file-frame">
+            <div className="uploaded-file-details">
+              <FileText size={22} className="uploaded-file-icon" />
+              <div>
+                <div className="uploaded-file-name">{selectedFile.name}</div>
+                <div className="uploaded-file-meta">
+                  {formatBytes(selectedFile.size)} · Ready to extract &amp; analyze via FastAPI
                 </div>
-                <p className="sample-item-desc">{sample.description}</p>
-              </button>
-            ))
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn-icon-outline"
+              onClick={() => {
+                onSelectFile(null)
+                onInputModeChange('text')
+                if (fileInputRef.current) {
+                  fileInputRef.current.value = ''
+                }
+              }}
+              aria-label="Remove uploaded file and switch to text input"
+              title="Remove file"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        ) : (
+          <div className="textarea-frame">
+            <textarea
+              className="editorial-textarea"
+              rows={7}
+              placeholder="Paste unstructured client emails, project ideas, or drop a .txt, .md, .csv, or .json brief here..."
+              aria-label="Client brief text"
+              value={briefText}
+              onChange={(e) => {
+                if (inputMode !== 'text') onInputModeChange('text')
+                onBriefTextChange(e.target.value)
+              }}
+            />
+            {trimmedLength > 0 && (trimmedLength < 15 || meaningfulWords < 3) && (
+              <div className="textarea-validation-note">
+                Minimum 15 characters and 3 meaningful words required ({trimmedLength} chars).
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Compact Optional Project / Client Metadata Toggle */}
+        <div className="meta-toggle-row">
+          <button
+            type="button"
+            className="meta-toggle-btn"
+            onClick={() => setShowMetaInputs((prev) => !prev)}
+          >
+            {showMetaInputs ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            <span>
+              {projectName || clientName
+                ? `Project: ${projectName || 'Auto-detect'} · Client: ${clientName || 'Optional'}`
+                : 'Optional: Project & Client Name'}
+            </span>
+          </button>
+
+          {(briefText || selectedFile || projectName || clientName) && (
+            <button
+              type="button"
+              className="meta-clear-link"
+              onClick={onClear}
+              disabled={isAnalyzing}
+            >
+              Clear
+            </button>
           )}
         </div>
 
-        <div className="architecture-note">
-          <h3>Transparent MVP Architecture</h3>
-          <ul>
-            <li>
-              <strong>Active:</strong> Deterministic clause parser, ambiguity detector, 10-point discovery gap analyzer, and scoring engine.
-            </li>
-            <li>
-              <strong>Planned:</strong> Pluggable <code>GeminiRequirementAnalyzer</code> via <code>BaseRequirementAnalyzer</code> when API budget is available.
-            </li>
-          </ul>
+        {showMetaInputs && (
+          <div className="editorial-meta-fields">
+            <input
+              type="text"
+              className="editorial-input"
+              placeholder="Project Name (optional)"
+              aria-label="Project Name"
+              value={projectName}
+              onChange={(e) => onProjectNameChange(e.target.value)}
+              maxLength={120}
+            />
+            <input
+              type="text"
+              className="editorial-input"
+              placeholder="Client / Stakeholder (optional)"
+              aria-label="Client Name"
+              value={clientName}
+              onChange={(e) => onClientNameChange(e.target.value)}
+              maxLength={120}
+            />
+          </div>
+        )}
+
+        <div className="brief-card-actions">
+          <div className="brief-secondary-actions">
+            <button
+              type="button"
+              className="btn-editorial-outline"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isAnalyzing}
+            >
+              <Paperclip size={15} />
+              <span>Upload File</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn-editorial-outline"
+              onClick={() => setShowSamplePicker((prev) => !prev)}
+              disabled={isAnalyzing}
+            >
+              <Layers size={15} />
+              <span>Use Sample</span>
+            </button>
+          </div>
+
+          <button
+            type="submit"
+            className="btn-editorial-coral"
+            disabled={!canSubmit}
+          >
+            {isAnalyzing ? (
+              <>
+                <Loader2 size={15} className="spin" />
+                <span>Analyzing…</span>
+              </>
+            ) : (
+              <>
+                <Sparkles size={15} />
+                <span>Analyze Brief</span>
+                <ArrowRight size={15} />
+              </>
+            )}
+          </button>
         </div>
-      </aside>
-    </section>
+
+        {!isBackendOnline && (
+          <p className="brief-offline-note">
+            Backend API looks offline — start FastAPI on <code>127.0.0.1:8000</code> before analyzing.
+          </p>
+        )}
+      </form>
+    </div>
   )
 }

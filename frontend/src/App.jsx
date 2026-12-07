@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertCircle, CheckCircle2, FileSearch, Loader2, RefreshCw } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 import {
   analyzeBriefFile,
   analyzeBriefText,
@@ -8,13 +8,78 @@ import {
   fetchSampleBriefs,
   generateProjectBlueprint,
 } from './api/client'
-import { AnalysisDashboard } from './components/AnalysisDashboard'
+import { BlueprintPanel } from './components/BlueprintPanel'
 import { BriefInputPanel } from './components/BriefInputPanel'
-import { HeaderBar } from './components/HeaderBar'
-import { exportJsonReport, exportMarkdownReport } from './utils/exportReport'
+import { ClarificationWorkspace } from './components/ClarificationWorkspace'
+import { ExportCenterPanel } from './components/ExportCenterPanel'
+import { HistoryPanel } from './components/HistoryPanel'
+import { NextStepsBar } from './components/NextStepsBar'
+import { ReadinessCard } from './components/ReadinessCard'
+import { RequirementColumns } from './components/RequirementColumns'
+import { RisksPanel } from './components/RisksPanel'
+import { SettingsPanel } from './components/SettingsPanel'
+import { Sidebar } from './components/Sidebar'
+import { WorkspaceHeader } from './components/WorkspaceHeader'
+import { exportMarkdownReport } from './utils/exportReport'
 import './App.css'
 
+const HISTORY_STORAGE_KEY = 'briefready_history_v1'
+
+function loadStoredHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function saveStoredHistory(entries) {
+  try {
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(entries.slice(0, 15)))
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+const PAGE_HEADERS = {
+  blueprints: {
+    eyebrow: 'AUTOMATED ARCHITECTURE & SCOPE SYNTHESIS',
+    title: 'Project Blueprints',
+    subtitle: 'Architecture recommendations, separated constraints, data entities, and 6-stage roadmap.',
+  },
+  clarifications: {
+    eyebrow: 'INTERACTIVE REQUIREMENT CLARIFICATION ENGINE',
+    title: 'Clarification Workspace',
+    subtitle: 'Resolve open client questions to update confirmed scope, risks, and readiness score.',
+  },
+  risks: {
+    eyebrow: 'EXPLAINABLE RISK & CONFLICT DETECTION',
+    title: 'Risk Assessment',
+    subtitle: 'Evidence-backed requirement conflicts and missing-information exposure flags.',
+  },
+  history: {
+    eyebrow: 'SESSION ARCHIVE',
+    title: 'Analysis History',
+    subtitle: 'Reopen previously analyzed briefs, clarifications, and generated blueprints.',
+  },
+  exports: {
+    eyebrow: 'STAKEHOLDER DELIVERABLES',
+    title: 'Export Center',
+    subtitle: 'Download structured Markdown reports, raw JSON payloads, and technical blueprints.',
+  },
+  settings: {
+    eyebrow: 'SYSTEM DIAGNOSTICS & ENGINE CONFIG',
+    title: 'Settings',
+    subtitle: 'Inspect FastAPI connection health, rule-based engine disclosure, and session storage.',
+  },
+}
+
 function App() {
+  const [activePage, setActivePage] = useState('workspace')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
+
   const [healthStatus, setHealthStatus] = useState('checking')
   const [healthData, setHealthData] = useState(null)
   const [isCheckingHealth, setIsCheckingHealth] = useState(false)
@@ -34,6 +99,23 @@ function App() {
   const [blueprint, setBlueprint] = useState(null)
   const [isGeneratingBlueprint, setIsGeneratingBlueprint] = useState(false)
   const [blueprintError, setBlueprintError] = useState('')
+
+  const [history, setHistory] = useState(() => loadStoredHistory())
+
+  const upsertHistory = useCallback((nextAnalysis, nextBlueprint = null) => {
+    setHistory((prev) => {
+      const filtered = prev.filter((item) => item.analysis.analysis_id !== nextAnalysis.analysis_id)
+      const existing = prev.find((item) => item.analysis.analysis_id === nextAnalysis.analysis_id)
+      const entry = {
+        analysis: nextAnalysis,
+        blueprint: nextBlueprint ?? existing?.blueprint ?? null,
+        savedAt: new Date().toISOString(),
+      }
+      const updated = [entry, ...filtered].slice(0, 15)
+      saveStoredHistory(updated)
+      return updated
+    })
+  }, [])
 
   const fetchHealthAndSamples = useCallback(async () => {
     const health = await checkBackendHealth()
@@ -78,6 +160,11 @@ function App() {
       active = false
     }
   }, [fetchHealthAndSamples])
+
+  function handleNavigate(page) {
+    setActivePage(page)
+    setMobileNavOpen(false)
+  }
 
   function handleApplySample(sample) {
     setInputMode('text')
@@ -125,6 +212,7 @@ function App() {
         })
       }
       setAnalysis(result)
+      upsertHistory(result, null)
       if (healthStatus !== 'online') {
         loadHealthAndSamples()
       }
@@ -148,6 +236,7 @@ function App() {
         clientName,
       })
       setAnalysis(updated)
+      upsertHistory(updated, null)
       return true
     } catch (err) {
       setErrorMessage(err.message || 'Failed to apply clarifications.')
@@ -157,7 +246,7 @@ function App() {
     }
   }
 
-  async function handleGenerateBlueprint() {
+  async function handleGenerateBlueprint(navigateToBlueprints = false) {
     if (!analysis) return
     setBlueprintError('')
     setIsGeneratingBlueprint(true)
@@ -169,140 +258,177 @@ function App() {
         clientName: analysis.client_name,
       })
       setBlueprint(generated)
+      upsertHistory(analysis, generated)
+      if (navigateToBlueprints) {
+        setActivePage('blueprints')
+      }
     } catch (err) {
       setBlueprintError(err.message || 'Failed to generate project blueprint.')
+      if (navigateToBlueprints) {
+        setActivePage('blueprints')
+      }
     } finally {
       setIsGeneratingBlueprint(false)
     }
   }
 
+  function handleSelectHistoryEntry(entry) {
+    setAnalysis(entry.analysis)
+    setBlueprint(entry.blueprint || null)
+    setProjectName(entry.analysis.project_name || '')
+    setClientName(entry.analysis.client_name || '')
+    setErrorMessage('')
+    setBlueprintError('')
+    setActivePage('workspace')
+  }
+
+  function handleClearHistory() {
+    setHistory([])
+    saveStoredHistory([])
+  }
+
+  const pageMeta = PAGE_HEADERS[activePage]
+
   return (
-    <div className="app-shell">
-      <HeaderBar
-        healthStatus={healthStatus}
-        healthData={healthData}
-        isCheckingHealth={isCheckingHealth}
-        onRecheckHealth={loadHealthAndSamples}
-        analysis={analysis}
-        onExportMarkdown={() => analysis && exportMarkdownReport(analysis)}
-        onExportJson={() => analysis && exportJsonReport(analysis)}
+    <div className="editorial-shell">
+      <Sidebar
+        activePage={activePage}
+        onNavigate={handleNavigate}
+        mobileOpen={mobileNavOpen}
+        onToggleMobile={() => setMobileNavOpen((prev) => !prev)}
+        historyCount={history.length}
+        hasBlueprint={Boolean(blueprint)}
       />
 
-      <main className="main-container">
-        {healthStatus === 'offline' && (
-          <div className="alert-banner alert-warning" role="status">
-            <AlertCircle size={18} />
-            <div className="alert-content">
-              <strong>FastAPI backend is not reachable yet.</strong> Start it from{' '}
-              <code>backend/</code> with{' '}
-              <code>uvicorn app.main:app --reload --port 8000</code>, then click Re-check.
-            </div>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={loadHealthAndSamples}
-              disabled={isCheckingHealth}
-            >
-              <RefreshCw size={13} className={isCheckingHealth ? 'spin' : ''} />
-              <span>Re-check</span>
-            </button>
-          </div>
-        )}
+      <main className="editorial-main">
+        <div className="paper-grain-overlay" aria-hidden="true" />
 
-        <BriefInputPanel
-          inputMode={inputMode}
-          onInputModeChange={(mode) => {
-            setInputMode(mode)
-            setErrorMessage('')
-          }}
-          projectName={projectName}
-          onProjectNameChange={setProjectName}
-          clientName={clientName}
-          onClientNameChange={setClientName}
-          briefText={briefText}
-          onBriefTextChange={setBriefText}
-          selectedFile={selectedFile}
-          onSelectFile={(file) => {
-            setSelectedFile(file)
-            setErrorMessage('')
-          }}
-          samples={samples}
-          onApplySample={handleApplySample}
-          onSubmit={handleSubmit}
-          onClear={handleClear}
-          isAnalyzing={isAnalyzing}
-          isBackendOnline={healthStatus === 'online'}
-        />
-
-        {errorMessage && (
-          <div className="alert-banner alert-error" role="alert">
-            <AlertCircle size={18} />
-            <div className="alert-content">
-              <strong>Analysis Error:</strong> {errorMessage}
-            </div>
-          </div>
-        )}
-
-        {isAnalyzing && (
-          <div className="card loading-state" role="status" aria-live="polite">
-            <Loader2 size={28} className="spin loading-spinner" />
-            <div>
-              <h3>Running Requirement Classification…</h3>
-              <p>
-                Parsing clauses, detecting ambiguous phrasing, auditing 10 discovery dimensions, flagging risks, and synthesizing clarification questions.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {!isAnalyzing && !analysis && (
-          <div className="card empty-dashboard-card">
-            <div className="empty-dashboard-icon">
-              <FileSearch size={26} />
-            </div>
-            <h2>Ready to Structure Your Next Client Request</h2>
-            <p>
-              Paste an unstructured brief or upload a <code>.txt</code>, <code>.md</code>, <code>.csv</code>, or <code>.json</code> file above. BriefReady extracts explicit requirements, flags risks &amp; conflicts, clarifies open questions interactively, and generates an engineering blueprint.
-            </p>
-            <div className="empty-highlights">
-              <span>
-                <CheckCircle2 size={15} /> Zero paid APIs required
-              </span>
-              <span>
-                <CheckCircle2 size={15} /> Interactive clarification &amp; live re-scoring
-              </span>
-              <span>
-                <CheckCircle2 size={15} /> Explainable risks &amp; project blueprint
-              </span>
-            </div>
-          </div>
-        )}
-
-        {!isAnalyzing && analysis && (
-          <AnalysisDashboard
-            analysis={analysis}
-            onExportMarkdown={() => exportMarkdownReport(analysis)}
-            onExportJson={() => exportJsonReport(analysis)}
-            onSubmitClarifications={handleSubmitClarifications}
-            isClarifying={isClarifying}
-            blueprint={blueprint}
-            isGeneratingBlueprint={isGeneratingBlueprint}
-            blueprintError={blueprintError}
-            onGenerateBlueprint={handleGenerateBlueprint}
+        <div className="workspace-container">
+          <WorkspaceHeader
+            eyebrow={
+              activePage === 'workspace'
+                ? 'AI-POWERED BRIEF ANALYSIS'
+                : pageMeta?.eyebrow || 'BRIEFREADY'
+            }
+            healthStatus={healthStatus}
+            healthData={healthData}
+            isCheckingHealth={isCheckingHealth}
+            onRecheckHealth={loadHealthAndSamples}
+            onOpenSettings={() => handleNavigate('settings')}
+            showHero={activePage === 'workspace'}
+            pageTitle={pageMeta?.title}
+            pageSubtitle={pageMeta?.subtitle}
           />
-        )}
-      </main>
 
-      <footer className="app-footer">
-        <div className="footer-inner">
-          <span>
-            <strong>BriefReady</strong> · Team <strong>Runtime Terror</strong> (Abhinav Mohan &amp; Abhishek Singh)
-          </span>
-          <span>
-            Round 2 Hackathon Build · Rule-Based MVP with modular LLM-ready interface
-          </span>
+          {errorMessage && (
+            <div className="editorial-alert alert-coral" role="alert">
+              <AlertCircle size={17} />
+              <span>
+                <strong>Error:</strong> {errorMessage}
+              </span>
+            </div>
+          )}
+
+          {activePage === 'workspace' && (
+            <div className="workspace-body">
+              <section className="workspace-top-grid" aria-label="Brief input and readiness">
+                <BriefInputPanel
+                  inputMode={inputMode}
+                  onInputModeChange={setInputMode}
+                  projectName={projectName}
+                  onProjectNameChange={setProjectName}
+                  clientName={clientName}
+                  onClientNameChange={setClientName}
+                  briefText={briefText}
+                  onBriefTextChange={setBriefText}
+                  selectedFile={selectedFile}
+                  onSelectFile={(file) => {
+                    setSelectedFile(file)
+                    setErrorMessage('')
+                  }}
+                  samples={samples}
+                  onApplySample={handleApplySample}
+                  onSubmit={handleSubmit}
+                  onClear={handleClear}
+                  isAnalyzing={isAnalyzing}
+                  isBackendOnline={healthStatus === 'online'}
+                />
+
+                <ReadinessCard analysis={analysis} isAnalyzing={isAnalyzing} />
+              </section>
+
+              <RequirementColumns analysis={analysis} />
+
+              <NextStepsBar
+                analysis={analysis}
+                isGeneratingBlueprint={isGeneratingBlueprint}
+                onOpenClarifications={() => handleNavigate('clarifications')}
+                onOpenRisks={() => handleNavigate('risks')}
+                onGenerateAndOpenBlueprint={() => handleGenerateBlueprint(true)}
+                onExportReport={() => analysis && exportMarkdownReport(analysis)}
+              />
+            </div>
+          )}
+
+          {activePage === 'clarifications' && (
+            <ClarificationWorkspace
+              analysis={analysis}
+              isClarifying={isClarifying}
+              onSubmitClarifications={handleSubmitClarifications}
+              onBackToWorkspace={() => handleNavigate('workspace')}
+            />
+          )}
+
+          {activePage === 'risks' && (
+            <RisksPanel
+              analysis={analysis}
+              onBackToWorkspace={() => handleNavigate('workspace')}
+            />
+          )}
+
+          {activePage === 'blueprints' && (
+            <BlueprintPanel
+              analysis={analysis}
+              blueprint={blueprint}
+              isGenerating={isGeneratingBlueprint}
+              errorMessage={blueprintError}
+              onGenerateBlueprint={() => handleGenerateBlueprint(false)}
+              onBackToWorkspace={() => handleNavigate('workspace')}
+            />
+          )}
+
+          {activePage === 'history' && (
+            <HistoryPanel
+              history={history}
+              activeAnalysisId={analysis?.analysis_id}
+              onSelectEntry={handleSelectHistoryEntry}
+              onClearHistory={handleClearHistory}
+              onGoToWorkspace={() => handleNavigate('workspace')}
+            />
+          )}
+
+          {activePage === 'exports' && (
+            <ExportCenterPanel
+              analysis={analysis}
+              blueprint={blueprint}
+              isGeneratingBlueprint={isGeneratingBlueprint}
+              onGenerateBlueprint={() => handleGenerateBlueprint(false)}
+              onBackToWorkspace={() => handleNavigate('workspace')}
+            />
+          )}
+
+          {activePage === 'settings' && (
+            <SettingsPanel
+              healthStatus={healthStatus}
+              healthData={healthData}
+              isCheckingHealth={isCheckingHealth}
+              onRecheckHealth={loadHealthAndSamples}
+              historyCount={history.length}
+              onClearHistory={handleClearHistory}
+            />
+          )}
         </div>
-      </footer>
+      </main>
     </div>
   )
 }

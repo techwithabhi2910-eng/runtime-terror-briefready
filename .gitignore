@@ -11,10 +11,19 @@ env/
 htmlcov/
 
 # Node / Frontend
+node_modules/
 frontend/node_modules/
 frontend/dist/
 frontend/dist-ssr/
 *.local
+
+# Local databases & temporary files
+*.db
+*.sqlite
+*.sqlite3
+*.tmp
+*.bak
+*.sw?
 
 # Environment & secrets
 .env
