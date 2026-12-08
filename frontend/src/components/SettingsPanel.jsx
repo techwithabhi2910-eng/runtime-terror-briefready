@@ -1,4 +1,5 @@
 import { CheckCircle2, Cpu, RefreshCw, Settings, WifiOff } from 'lucide-react'
+import { API_DISPLAY_TARGET, IS_REMOTE_API } from '../api/client'
 
 export function SettingsPanel({
   healthStatus,
@@ -72,8 +73,17 @@ export function SettingsPanel({
               </ul>
             ) : (
               <p className="editorial-body-muted">
-                Cannot reach FastAPI at <code>http://127.0.0.1:8000</code>. Start Uvicorn from{' '}
-                <code>backend/</code> and click Re-check API Health.
+                {IS_REMOTE_API ? (
+                  <>
+                    Cannot reach FastAPI at <code>{API_DISPLAY_TARGET}</code>. Verify the Render
+                    service is awake and allows CORS from this origin, then click Re-check API Health.
+                  </>
+                ) : (
+                  <>
+                    Cannot reach FastAPI at <code>http://127.0.0.1:8000</code>. Start Uvicorn from{' '}
+                    <code>backend/</code> and click Re-check API Health.
+                  </>
+                )}
               </p>
             )}
           </div>

@@ -1,12 +1,25 @@
 /**
  * BriefReady API client for communicating with the FastAPI backend.
- * Uses Vite's /api dev proxy by default or VITE_API_BASE_URL when configured.
+ * Uses Vite's /api dev proxy in local development, and VITE_API_BASE_URL
+ * (defaulting to the Render production API) in production builds.
  */
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const DEFAULT_PRODUCTION_API_BASE = 'https://briefready-api-dy4a.onrender.com'
+const CONFIGURED_API_BASE = (import.meta.env.VITE_API_BASE_URL || '').trim()
+
+export const IS_PRODUCTION_BUILD = import.meta.env.PROD
+
+export const API_BASE = (
+  CONFIGURED_API_BASE || (import.meta.env.PROD ? DEFAULT_PRODUCTION_API_BASE : '')
+).replace(/\/+$/, '')
+
+export const IS_REMOTE_API = import.meta.env.PROD || Boolean(API_BASE)
+export const API_DISPLAY_TARGET =
+  API_BASE || (import.meta.env.PROD ? DEFAULT_PRODUCTION_API_BASE : 'http://127.0.0.1:8000')
 
 function buildUrl(path) {
-  return `${API_BASE}${path}`
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  return `${API_BASE}${normalizedPath}`
 }
 
 async function parseResponse(response) {
@@ -41,7 +54,9 @@ async function requestJson(path, options = {}) {
   } catch (err) {
     if (err instanceof TypeError) {
       const offline = new Error(
-        'Cannot reach the BriefReady FastAPI backend. Start it locally on http://127.0.0.1:8000 and retry.'
+        IS_REMOTE_API
+          ? `Cannot reach the BriefReady FastAPI backend at ${API_DISPLAY_TARGET}. Verify the service is awake and allows CORS from this origin, then retry.`
+          : 'Cannot reach the BriefReady FastAPI backend. Start it locally on http://127.0.0.1:8000 and retry.'
       )
       offline.code = 'BACKEND_UNREACHABLE'
       throw offline

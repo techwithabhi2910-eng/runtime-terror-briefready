@@ -75,6 +75,16 @@ def test_security_headers_and_cors_policy() -> None:
     assert resp.headers.get("x-frame-options") == "DENY"
     assert resp.headers.get("access-control-allow-origin") == "http://localhost:5173"
 
+    vercel_resp = client.get(
+        "/api/health",
+        headers={"Origin": "https://runtime-terror-briefready.vercel.app"},
+    )
+    assert vercel_resp.status_code == 200
+    assert (
+        vercel_resp.headers.get("access-control-allow-origin")
+        == "https://runtime-terror-briefready.vercel.app"
+    )
+
     evil_resp = client.get("/api/health", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in evil_resp.headers
 

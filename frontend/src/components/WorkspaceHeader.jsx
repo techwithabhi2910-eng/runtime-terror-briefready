@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Bell, CheckCircle2, RefreshCw, WifiOff } from 'lucide-react'
+import { API_DISPLAY_TARGET, IS_REMOTE_API } from '../api/client'
 
 export function WorkspaceHeader({
   eyebrow = 'AI-POWERED BRIEF ANALYSIS',
@@ -96,7 +97,15 @@ export function WorkspaceHeader({
                   </div>
                 ) : (
                   <p className="status-popover-offline-msg">
-                    Start FastAPI on <code>127.0.0.1:8000</code> and click Refresh.
+                    {IS_REMOTE_API ? (
+                      <>
+                        Unable to reach <code>{API_DISPLAY_TARGET}</code>. Click Refresh to retry.
+                      </>
+                    ) : (
+                      <>
+                        Start FastAPI on <code>127.0.0.1:8000</code> and click Refresh.
+                      </>
+                    )}
                   </p>
                 )}
 

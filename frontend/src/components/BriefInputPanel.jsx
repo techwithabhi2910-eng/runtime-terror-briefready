@@ -10,6 +10,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
+import { API_DISPLAY_TARGET, IS_REMOTE_API } from '../api/client'
 
 const SUPPORTED_EXTENSIONS = '.txt,.md,.markdown,.csv,.json'
 
@@ -113,7 +114,9 @@ export function BriefInputPanel({
           </div>
           {samples.length === 0 ? (
             <p className="sample-picker-empty">
-              Backend offline — start FastAPI on port 8000 to load live sample briefs.
+              {IS_REMOTE_API
+                ? `Backend unavailable — could not reach ${API_DISPLAY_TARGET} to load live sample briefs.`
+                : 'Backend offline — start FastAPI on port 8000 to load live sample briefs.'}
             </p>
           ) : (
             <div className="sample-picker-grid">
@@ -291,7 +294,15 @@ export function BriefInputPanel({
 
         {!isBackendOnline && (
           <p className="brief-offline-note">
-            Backend API looks offline — start FastAPI on <code>127.0.0.1:8000</code> before analyzing.
+            {IS_REMOTE_API ? (
+              <>
+                Backend API (<code>{API_DISPLAY_TARGET}</code>) is unreachable — verify the service is awake and CORS is enabled.
+              </>
+            ) : (
+              <>
+                Backend API looks offline — start FastAPI on <code>127.0.0.1:8000</code> before analyzing.
+              </>
+            )}
           </p>
         )}
       </form>

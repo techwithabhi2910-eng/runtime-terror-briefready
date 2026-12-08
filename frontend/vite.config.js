@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // Local dev server proxy only; production builds use VITE_API_BASE_URL (.env.production).
   server: {
     port: 5173,
     proxy: {
